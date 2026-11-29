@@ -763,7 +763,8 @@ class BeamWizard(object):
     expose the evaluable range so callers can validate up front.
 
     ``flip_y`` (class attribute, default ``True``) flips the supplied beam
-    patterns vertically in the beam frame, after the parallactic rotation, as
+    patterns vertically in the beam frame, after the parallactic rotation, in
+    the renders and in ``get_source_coordinates`` alike, as
     ``docs/beam_orientation_diagram.pdf`` says the MdV patterns must be. It is
     an interim fix until the reference beams are regenerated in the right
     orientation; set ``wizard.flip_y = False`` for the previous behaviour.
@@ -1099,14 +1100,16 @@ class BeamWizard(object):
         With ``flip_y`` (the default) the beam-frame ``m`` is then negated,
         flipping the supplied pattern vertically, so ``angle=0`` gives
         ``(-l, -m)``. ``angle=None`` is never flipped: it is the plain
-        degrees-to-pixel scaling that ``get_source_coordinates`` and
-        ``bds_to_fits`` use in the BDS's own frame.
+        degrees-to-pixel scaling that ``get_source_coordinates`` (which applies
+        ``flip_y`` itself, beforehand) and ``bds_to_fits`` use in the BDS's own
+        frame.
 
         This is the only place the sky-to-beam transform of the rendered beams
         (``get_rotation_averaged_beam``, ``get_time_freq_beam``) and the
         degrees-to-pixel scaling are written down. ``get_source_coordinates``
         derives its beam-frame offsets separately, from a separation and
-        position angle, and uses this method for the scaling only. The
+        position angle, applies the same ``flip_y`` and uses this method for
+        the scaling only. The
         orientation convention is still provisional, see
         ``docs/wiki/beam-orientation.md``.
 
@@ -1157,6 +1160,12 @@ class BeamWizard(object):
     ):
         """Derive the in-beam coordinates (beam pixels) of a sky position at each time.
 
+        The offsets are taken in the beam frame from the alt-az separation and
+        position angle, then ``signs``/``swap`` apply, then ``flip_y`` negates
+        the beam-frame ``m`` exactly as ``lm_to_pixel``'s ``angle`` path does
+        for the renders, so ``get_time_variable_beamgain`` samples the pixel
+        ``get_rotation_averaged_beam`` would at the same time.
+
         ``pointing_centre=None`` uses the wizard's own pointing centre (which
         raises if there is none). A supplied one is used for this call only and
         is not stored, so one wizard can serve many pointings, as for
@@ -1178,6 +1187,10 @@ class BeamWizard(object):
         y = signs[1] * seps.deg * np.cos(angles.rad)
         if swap:
             x, y = y, x
+        # the same vertical flip lm_to_pixel's angle path gives the renders, so a
+        # point gain samples the pixel the rendered maps do
+        if self.flip_y:
+            y = -y
         return np.array(self.lm_to_pixel(x, y)), seps, angles
 
     @property
