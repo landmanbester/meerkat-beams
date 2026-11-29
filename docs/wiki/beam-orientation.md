@@ -3,8 +3,8 @@ type: Subsystem Notes
 title: Beam orientation and (Y, X) map-order conventions
 description: The settled (Y, X) rotation-averaged map order, parallactic-angle rotation averaging, the still-provisional beam-orientation convention with its open M1 validation, and the katbeam comparison probe that corroborates the BDS transpose but not the sign flips.
 tags: [beam, orientation, conventions, rotation, parallactic, yx-order, katbeam]
-timestamp: 2026-11-18T07:57:15Z
-last_verified_commit: 0496366
+timestamp: 2026-11-29T18:00:00Z
+last_verified_commit: 193dddb
 ---
 
 # Beam orientation and (Y, X) map-order conventions
@@ -29,13 +29,13 @@ which is about the sky→pixel transform, not the array layout.
 
 ## Settled: `(Y, X)` map order
 
-`get_rotation_averaged_beam` (`src/meerkat_beams/utils.py:1332`) returns
+`get_rotation_averaged_beam` (`src/meerkat_beams/utils.py:1373`) returns
 `(mean, variance)` maps in `(Y, X)` index order — FITS convention, axis 0 =
 m/north, axis 1 = l/east:
 
 ```python
 if l.ndim == 1 and m.ndim == 1:
-    ll, mm = np.meshgrid(l, m)          # utils.py:1478, default indexing="xy"
+    ll, mm = np.meshgrid(l, m)          # utils.py:1519, default indexing="xy"
 elif l.ndim == 2 and m.ndim == 2:
     ...
     ll, mm = l, m                        # 2D inputs passed through as-is
@@ -46,7 +46,7 @@ For 1D `l`/`m` inputs the default `np.meshgrid(l, m)` (`"xy"` indexing, not
 needed. With `spi` given (or a single frequency) the returned shape is
 `(NY, NX)`; otherwise `(NFREQ, NY, NX)`. 2D `l`/`m` inputs must already be
 `(Y, X)`-shaped grids and are passed through in that orientation
-(`utils.py:1426-1428` docstring).
+(`utils.py:1468` docstring).
 
 The pfb-imaging `hci` command consumes these maps as `(Y, X)` with **no
 on-receipt transpose** (confirmed by pfb-imaging's own
@@ -86,7 +86,7 @@ Two `BeamWizard` methods rotate through parallactic angle:
   the beam as parallactic angle rotates over the supplied `times`. With
   `spi` given, returns a frequency-averaged gain weighted by
   `(f/f0)**spi`.
-- `get_rotation_averaged_beam` (`utils.py:1332`, described above) — mean +
+- `get_rotation_averaged_beam` (`utils.py:1373`, described above) — mean +
   variance over the same parallactic-angle rotations, but for a full l/m
   grid (degrees) instead of a single source track. `time_stepping`
   subsamples the time axis; `pixel_stepping > 1` computes on a coarser
@@ -107,7 +107,7 @@ Pinned by `test_time_variable_beamgain_at_centre`,
 
 ## PROVISIONAL: the orientation convention
 
-`get_source_coordinates` (`utils.py:1133`) converts a source's separation
+`get_source_coordinates` (`utils.py:1152`) converts a source's separation
 and position angle from the pointing centre into beam-pixel offsets:
 
 ```python
@@ -117,9 +117,11 @@ x = signs[0] * seps.deg * np.sin(angles.rad)
 y = signs[1] * seps.deg * np.cos(angles.rad)
 if swap:
     x, y = y, x
+if self.flip_y:
+    y = -y
 ```
 
-(`utils.py:1155-1159`). That inline comment is original and accurate: this
+(`utils.py:1185-1193`; the `flip_y` lines are the interim default below). That inline comment is original and accurate: this
 convention has **never been rigorously verified**, only assumed. It is not
 equivalent in status to the `(Y, X)` map order above — do not present it as
 settled.
@@ -136,7 +138,7 @@ it, and it is now tracked by issues #9–#12 (below).
 **Falsification method.** `scripts/test_beam_orientation.py` runs the full
 pipeline (download calibrator MS → phase-rotate → noise-weighted baseline
 average → assemble Mueller → solve for the source spectrum → plot) once per
-perturbation in a fixed dict (`scripts/test_beam_orientation.py:50-55`):
+perturbation in a fixed dict (`scripts/test_beam_orientation.py:48-53`):
 
 ```python
 PERTURBATIONS: dict[str, tuple[tuple[int, int], bool]] = {
@@ -172,12 +174,31 @@ old orientation and the flip still won near sources. It is a stop-gap until
 the reference beams are regenerated in the right orientation, not a
 validation of the convention: issues #9-#12 stay open.
 
-Only the renders take the flip (`get_rotation_averaged_beam`,
-`get_time_freq_beam`, and through them every pfb-imaging consumer).
-`get_source_coordinates` (and so `get_time_variable_beamgain`) derives its
-offsets separately with its own `signs`/`swap` and is **not** flipped, and
-neither is `bds_to_fits` (the BDS's own frame). Set `wizard.flip_y = False`
-for the previous behaviour.
+The renders (`get_rotation_averaged_beam`, `get_time_freq_beam`, and through
+them every pfb-imaging consumer) and `get_source_coordinates` (and so
+`get_time_variable_beamgain`) all take the flip; `bds_to_fits` (the BDS's own
+frame) does not. Set `wizard.flip_y = False` for the previous behaviour.
+
+Until `193dddb` only the renders took it, so a point gain sampled the
+unflipped pattern while the maps were flipped: on the L cube 0.4 deg off the
+pointing over a 1 h track, the time-mean point gain was 0.7717 against a
+rotation-averaged 0.7472 at 1300 MHz (0.6773 against 0.6573 at 1700 MHz),
+and pfb-imaging's `hci` injected transients up to 3.6% off its own
+`beam_weight` (ratt-ru/pfb-imaging#417). `get_source_coordinates` now
+negates its beam-frame `m` after `signs`/`swap`, so it lands on the pixel
+`lm_to_pixel(l, m, angle=q)` gives the renders, and the point gain matches
+the rotation average to 1e-4. Pinned by
+`test_source_coordinates_sample_the_rendered_pixel` (`tests/test_beam_wizard.py`),
+to 5e-3 pixel with `flip_y` on and off; the two were up to 24 pixels apart
+before.
+
+**The M1 perturbations are now relative to the flip.** Because
+`assemble_mueller` passes `signs`/`swap` into `get_source_coordinates`,
+`none` now means the flipped default and the `flip_y` entry `(1, -1)`
+cancels it. Every M1 run before `193dddb` used the unflipped frame,
+whatever `flip_y` said, since `get_source_coordinates` was never flipped;
+reproduce one with `bw.flip_y = False` on the wizard
+`scripts/test_beam_orientation.py` builds.
 
 **Convention knobs still under investigation** (per PR #8's M1 checklist):
 phase-rotation exponent sign, w-term sign — `scripts/beam_orientation/phase_rotate.py`'s
@@ -378,17 +399,17 @@ one-pixel-mirror regression guards),
 with the command above), `pyproject.toml` (katbeam git-main pin in the `dev`
 and `test` groups), `src/meerkat_beams/core/mdv_beams_to_bds.py:86,118-123` (the
 `Y,X` assumption this probe tests),
-`src/meerkat_beams/utils.py:1133-1160` (`get_source_coordinates`),
-`src/meerkat_beams/utils.py:1332-1618` (`get_rotation_averaged_beam`),
+`src/meerkat_beams/utils.py:1152-1194` (`get_source_coordinates`),
+`src/meerkat_beams/utils.py:1373-1660` (`get_rotation_averaged_beam`),
 `tests/test_beam_wizard.py` (tests listed above),
-`scripts/test_beam_orientation.py:1-55`,
+`scripts/test_beam_orientation.py:1-53`,
 `scripts/beam_orientation/mueller.py:91-131` (`assemble_mueller`),
 `scripts/beam_orientation/ms_io.py:18-191`,
 `scripts/beam_orientation/plots.py`, `scripts/beam_orientation/download.py`,
 `scripts/beam_orientation/phase_rotate.py:1-13`, `tests/conftest.py:14-32`,
 `tests/test_beam_orientation_mueller.py::test_assemble_mueller_signs_swap_propagate`,
 `tests/test_beam_orientation_ms_io.py`, `tests/test_beam_orientation_plots.py`,
-commit `616906b`, PR #8 (merge note, M1 checklist), issues #9, #10, #11,
+commits `616906b`, `0496366` (`flip_y`), `193dddb` (`flip_y` in `get_source_coordinates`), PR #8 (merge note, M1 checklist), ratt-ru/pfb-imaging#417, issues #9, #10, #11,
 #12, #13, #14 (`gh issue view 14`: breifast not yet adopted, transpose
 currently correct, "do not action until breifast actually switches"), #15,
 `~/software/pfb-imaging/docs/wiki/image-and-beam-orientation.md`.
