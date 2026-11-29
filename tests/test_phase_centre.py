@@ -279,3 +279,36 @@ def test_enrich_labels_the_grid_with_the_phase_centre_it_was_rendered_about(bds_
     bare.get_time_freq_beam(str(tmp_path / "arg.zarr"), "SKY", pointing_centre=POINTING, phase_centre=other, **kw)
     enrich_bds_xradio(str(tmp_path / "arg.zarr"), bare, "SKY", ["I"], phase_centre=PHASE)
     np.testing.assert_allclose(_direction_reference(tmp_path / "arg.zarr"), [PHASE.ra.rad, PHASE.dec.rad], atol=1e-12)
+
+
+@pytest.mark.unit
+def test_source_gain_takes_a_per_call_pointing_centre(bds_path, image_path):
+    """get_time_variable_beamgain(pointing_centre=) is set_pointing_centre for one call, and stores nothing.
+
+    The wizard has an image attached, so without the argument its pointing is the
+    image's phase centre: the regression pfb-imaging's OTF transient injection
+    hit (ratt-ru/pfb-imaging#417).
+    """
+    src = _offset(30.0, 0.2)
+    bw = BeamWizard(bds_path, image_path)
+    at_phase = bw.get_time_variable_beamgain(src, times=TIMES, freq=FREQ)
+    per_call = bw.get_time_variable_beamgain(src, times=TIMES, freq=FREQ, pointing_centre=POINTING)
+    assert not np.allclose(per_call, at_phase)
+    # nothing stored: the default still points at the phase centre
+    assert bw.pointing_centre.separation(PHASE).deg < 1e-9
+    assert np.array_equal(bw.get_time_variable_beamgain(src, times=TIMES, freq=FREQ), at_phase)
+
+    bw.set_pointing_centre(POINTING)
+    assert np.array_equal(bw.get_time_variable_beamgain(src, times=TIMES, freq=FREQ), per_call)
+
+
+@pytest.mark.unit
+def test_source_coordinates_need_no_stored_centre_with_a_per_call_pointing(bds_path):
+    """A BDS-only wizard resolves a source with pointing_centre= and still raises without it."""
+    bw = BeamWizard(bds_path)
+    xpyp, seps, _ = bw.get_source_coordinates(POINTING, times=TIMES, pointing_centre=POINTING)
+    np.testing.assert_allclose(xpyp[0], bw.bds.attrs["x0"], atol=1e-6)
+    np.testing.assert_allclose(xpyp[1], bw.bds.attrs["y0"], atol=1e-6)
+    np.testing.assert_allclose(seps.deg, 0.0, atol=1e-6)
+    with pytest.raises(RuntimeError, match="pointing_centre"):
+        bw.get_source_coordinates(POINTING, times=TIMES)

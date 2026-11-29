@@ -1153,9 +1153,14 @@ class BeamWizard(object):
         loc: Optional[EarthLocation] = None,
         signs=(1, 1),
         swap=False,
+        pointing_centre: Optional[SkyCoord] = None,
     ):
-        """
-        Given a sky position and a list of times, derives the in-beam coordinates of the source (in beam pixels)
+        """Derive the in-beam coordinates (beam pixels) of a sky position at each time.
+
+        ``pointing_centre=None`` uses the wizard's own pointing centre (which
+        raises if there is none). A supplied one is used for this call only and
+        is not stored, so one wizard can serve many pointings, as for
+        ``_parallactic_angles``.
         """
         if loc is None:
             loc = self.default_location
@@ -1163,7 +1168,7 @@ class BeamWizard(object):
         # convert positions to alt-az
         frame = AltAz(obstime=times, location=loc)
         altaz_src = srcpos.transform_to(frame)
-        altaz_centre = self.pointing_centre.transform_to(frame)
+        altaz_centre = (self.pointing_centre if pointing_centre is None else pointing_centre).transform_to(frame)
         # get angle and separation of source w.r.t. centre
         angles = altaz_centre.position_angle(altaz_src)
         seps = altaz_centre.separation(altaz_src)
@@ -1306,6 +1311,7 @@ class BeamWizard(object):
         var: str = "nstokes",
         i: str = "I",
         j: str = "I",
+        pointing_centre: Optional[SkyCoord] = None,
     ) -> np.ndarray:
         """
         Compute time-variable beam gain for a source at fixed sky coordinates.
@@ -1324,6 +1330,12 @@ class BeamWizard(object):
                  weighted by (freq/freq[0])^spi.
             var: Beam variable to interpolate ('nstokes', 'stokes', 'njones', 'jones')
             i, j: Stokes or Jones indices (e.g., "I", "Q", 0, 1)
+            pointing_centre: Where the dishes point. If None (default), uses the
+                    wizard's pointing_centre (set explicitly, else an attached
+                    image's phase centre), which raises if neither is available.
+                    A supplied SkyCoord is used for this call only and is not
+                    stored, so one wizard can serve many pointings (for example
+                    every snapshot of an on-the-fly scan).
 
         Returns:
             Beam gain values as np.ndarray:
@@ -1334,7 +1346,7 @@ class BeamWizard(object):
             RuntimeError: If times are not available and not provided.
             ValueError: If both freq and num_freq are specified.
         """
-        xpyp, seps, angles = self.get_source_coordinates(coord, times=times, loc=loc)
+        xpyp, seps, angles = self.get_source_coordinates(coord, times=times, loc=loc, pointing_centre=pointing_centre)
 
         freq, norm_weights = self._resolve_freqs(freq, num_freq, spi)
 
