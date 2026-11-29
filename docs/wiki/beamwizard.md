@@ -3,8 +3,8 @@ type: reference
 title: BeamWizard interpolation and rendering internals
 description: beam_model (mdv/katbeam), group (MM/MPM/MPMP) and average (pa/azimuth) selectors, interpolate_beam prefilter/off-cube/spline-order/freq-guard semantics and the freq_extrapolation policy, get_source_coordinates transforms, the lm_to_pixel rotation kernel, optional-image paths, get_time_freq_beam canonical dim_names, enrich_bds_xradio, partition_mueller and the pointing_centre= override, phase centre vs pointing centre (phase_centre=, sky_rotation_matrix, phase_to_pointing_lm), the numba beam_on_grid resampler for stored maps with its accuracy-vs-spacing table, and the nthreads/pa_tolerance/order speed options of get_rotation_averaged_beam.
 tags: [beamwizard, phase-centre, pointing-centre, interpolation, scipy, zarr, xradio, utils, katbeam, baseline-groups, meerkat+, partition-mueller, mueller]
-timestamp: 2026-11-18T07:57:15Z
-last_verified_commit: 0496366
+timestamp: 2026-11-29T12:00:00Z
+last_verified_commit: 4006a1d
 ---
 
 # BeamWizard interpolation and rendering internals
@@ -119,7 +119,7 @@ override. Rationale and measured accuracy: `design-decisions.md` D19. Tests:
 ## `get_source_coordinates` — sky-to-beam-pixel transform
 
 ```python
-def get_source_coordinates(self, srcpos, times=None, loc=None, signs=(1, 1), swap=False):
+def get_source_coordinates(self, srcpos, times=None, loc=None, signs=(1, 1), swap=False, pointing_centre=None):
 ```
 
 (`utils.py:1133-1139`). For each requested time, transforms `srcpos` and the
@@ -530,6 +530,15 @@ alternative — `set_pointing_centre` per chunk — mutates an object shared acr
 chunks, which is why it is not what `partition_mueller` does. `partition_mueller`
 takes `pointing_centre=` (was `field_centre=`) and `phase_centre=` and passes both
 through.
+
+`get_source_coordinates` and `get_time_variable_beamgain` take the same
+`pointing_centre=` (ratt-ru/pfb-imaging#417): `None` is the wizard's own, a
+supplied one is used for that call only. Before it, a wizard with an image
+attached could evaluate a source's gain only about the image's phase centre
+(the default pointing), so a caller with one pointing per snapshot — an
+on-the-fly scan — had to mutate the wizard per call. Pinned by
+`tests/test_phase_centre.py::test_source_gain_takes_a_per_call_pointing_centre`
+and `::test_source_coordinates_need_no_stored_centre_with_a_per_call_pointing`.
 
 ## Phase centre and pointing centre
 

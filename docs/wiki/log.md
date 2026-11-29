@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-11-18T07:57:15Z
+timestamp: 2026-11-29T12:00:00Z
 ---
 
 # Wiki changelog
@@ -742,3 +742,9 @@ Issue #57, second PR.
 - `beamwizard.md`: `lm_to_pixel` code block, its line range and the pinning
   tests updated for `flip_y`; `_parallactic_angles`/`_resolve_times` line
   references re-mapped.
+
+## 2026-11-29 — per-call pointing centre for source gains (verified at `4006a1d`)
+
+- `beamwizard.md`: `get_source_coordinates` and `get_time_variable_beamgain`
+  take `pointing_centre=` for one call, as `get_rotation_averaged_beam` does
+  (ratt-ru/pfb-imaging#417). Stamped `4006a1d`.
