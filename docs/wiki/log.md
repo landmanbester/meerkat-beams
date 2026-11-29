@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-11-29T12:00:00Z
+timestamp: 2026-11-29T18:00:00Z
 ---
 
 # Wiki changelog
@@ -772,3 +772,14 @@ Issue #57, second PR.
 - `beamwizard.md`: `get_source_coordinates` and `get_time_variable_beamgain`
   take `pointing_centre=` for one call, as `get_rotation_averaged_beam` does
   (ratt-ru/pfb-imaging#417). Stamped `4006a1d`.
+
+## 2026-11-29 — `flip_y` reaches `get_source_coordinates` (verified at `193dddb`)
+
+- `beam-orientation.md`: the interim `flip_y` now applies to point gains as
+  well as renders; the before/after gains on the L cube; the M1
+  perturbations are now relative to the flipped default (reproduce an older
+  run with `flip_y = False`). `utils.py` and `scripts/test_beam_orientation.py`
+  line references re-mapped. Stamped `193dddb`.
+- `beamwizard.md`: `get_source_coordinates` and `lm_to_pixel` sections say
+  where the flip is applied and name the test that pins it; every `utils.py`
+  line reference re-mapped (several predated `4006a1d`). Stamped `193dddb`.
