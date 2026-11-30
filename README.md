@@ -18,7 +18,7 @@ The `[full]` extra pulls in the scientific stack (`xarray`, `zarr`, `numcodecs`,
 
 | Python | Support |
 |---|---|
-| 3.11 – 3.13 | Full: `[full]` scientific stack, tested in CI |
+| 3.11 and newer | Full: `[full]` scientific stack, tested in CI on 3.11 and 3.14 |
 | 3.10 | Lightweight only: base install (CLI + hip-cargo container dispatch via `--backend docker/podman/...`). The `[full]` stack is neither tested nor supported on 3.10, and `[full]` installs nothing extra there. |
 
 On 3.10 the base install lets you run every `mbeams` command by dispatching the actual computation to the container image — nothing scientific runs natively. CI pins this with a dedicated lightweight-install job; the test matrix itself starts at 3.11 (do not add 3.10 to it).
@@ -117,7 +117,7 @@ bash scripts/genfuncs.sh                        # regenerate cli/*.py from cabs/
 
 There are three tiers.
 
-**CI** runs on pull requests and a twice-weekly cron. It runs `MBEAMS_OFFLINE=1 uv run pytest` on Python 3.11 and 3.13 (x86-64, plus one arm64 job on 3.13), on the newest xarray and zarr releases, on xarray at its declared floor, and on zarr-python 2 with the newest `xarray<2026.9`. `MBEAMS_OFFLINE=1` makes the run hermetic:
+**CI** runs on pull requests and a twice-weekly cron. It runs `MBEAMS_OFFLINE=1 uv run pytest` on Python 3.11 and 3.14 (x86-64, plus one arm64 job on 3.14), on the newest xarray and zarr releases, on xarray at its declared floor, and on zarr-python 2 with the newest `xarray<2026.9`. `MBEAMS_OFFLINE=1` makes the run hermetic:
 
 - it skips the L-band cache warm-up in `tests/conftest.py`, so tests that need real beams skip;
 - it stops astropy downloading IERS Earth-orientation tables and uses the copy bundled with astropy, which is ample for parallactic angles. Without this, a failed download is retried by every test that computes a parallactic angle, at 30–75 s each, so an IERS outage stretches a one-minute CI run to hours.

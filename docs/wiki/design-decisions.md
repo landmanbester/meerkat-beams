@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-11-30T21:01:34Z
-last_verified_commit: 9a49d43
+timestamp: 2026-11-30T21:16:06Z
+last_verified_commit: 83fbdc0
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -124,7 +124,7 @@ numbered list — see `beam-orientation.md`).
 `test_rotation_averaged_beam_map_indexes_as_y_x` (`tests/test_beam_wizard.py`);
 `beam-orientation.md`.
 
-## D5 — Python support policy: 3.11–3.13 full, 3.10 lightweight-only
+## D5 — Python support policy: 3.11+ full, 3.10 lightweight-only
 
 **Context:** The `[full]` extra pulls in the full scientific stack
 (`xarray`, `zarr` (unpinned, D18), `astropy`, `scipy`, `numpy`, `matplotlib`, `dask`,
@@ -135,8 +135,8 @@ pinning for a base install.
 **Decision:** 3.10 is supported only for the lightweight base install
 (CLI + hip-cargo container dispatch, no `[full]`); it is deliberately
 excluded from the CI test matrix (`.github/workflows/ci.yml`
-`matrix.python-version = ["3.11", "3.13"]`, the oldest and newest full-install
-Python, as in hip-cargo's template since 0.5.0; #61) and instead pinned by
+`matrix.python-version = ["3.11", "3.14"]`, the oldest and newest full-install
+Python, as in hip-cargo's template since 0.5.0; #61, #65) and instead pinned by
 a dedicated `lightweight` CI job that installs only the base package and
 checks `mbeams --help` on 3.10. Test-group deps in `pyproject.toml` carry
 `python_version >= '3.11'` markers for the same reason
@@ -151,12 +151,20 @@ every command to the container, printing
 Before, `[full]` on 3.10 installed an untested stack (`xarray>=2025.6` plus
 every unmarked package), and commands ran natively on it.
 
-**Consequences:** Do not add 3.10 to the main test matrix. A CLI-only
+`requires-python` has **no upper bound** (`>=3.10`; the `<3.14` cap went in
+#65). pip honours a dependency's `requires-python` ceiling, so the cap made
+pip reject every meerkat-beams release on 3.14 and with it
+`pip install pfb-imaging[full]` there; uv ignores such a ceiling, which is why
+pfb-imaging's uv-based CI never showed it. A new Python is supported by
+widening the CI bracket, not by lifting a cap.
+
+**Consequences:** Do not add 3.10 to the main test matrix. Do not re-add an
+upper bound to `requires-python`. A CLI-only
 change intended to work on 3.10 should be smoke-tested against the base
 install, not the full test suite. A new `[full]` requirement needs
 `; python_version >= '3.11'`, joined with `and` to any marker it already has.
 
-**Source:** `pyproject.toml:6-9,30-66`; `tests/test_extras.py`;
+**Source:** `pyproject.toml:6-9,34-70`; `tests/test_extras.py`;
 `.github/workflows/ci.yml` (the `test` matrix and the `lightweight` job);
 CLAUDE.md ("Conventions" section).
 
@@ -244,7 +252,7 @@ because recent cli↔cab fixes (list-default round-tripping, `image:`
 persistence) were not yet in a tagged release. A git dependency blocks a
 clean PyPI publish and is why the Dockerfile installed `git` at all.
 
-**Decision:** Resolved from PyPI rather than git (`pyproject.toml:25`,
+**Decision:** Resolved from PyPI rather than git (`pyproject.toml:29`,
 commit `3bb9b3d`); `uv.lock` confirms the resolved source is
 `{ registry = "https://pypi.org/simple" }`, not a git ref. The transitional
 git-main pin is gone from `pyproject.toml`. The floor has since moved to
@@ -287,7 +295,7 @@ model included), unlike a `pip install meerkat-beams[full]`. Drop the `git`
 layer once no export line is `git+` (`uv export --no-dev --extra full | grep
 git+`), i.e. when katbeam publishes the S-band model and the D11 pin goes.
 
-**Source:** `pyproject.toml:25`; commits `3bb9b3d` ("build: depend on
+**Source:** `pyproject.toml:29`; commits `3bb9b3d` ("build: depend on
 hip-cargo>=0.3.0") and `4b07822` ("build: upgrade hip-cargo >= 0.4.0");
 `uv.lock` (`hip-cargo` package entry, `source =
 { registry = ... }`); issue #16 ("M2: Re-pin from hip-cargo git main to
@@ -378,7 +386,7 @@ the `[[file]]` entry fought it. hip-cargo has the hook and no such entry.
   `[full]` dependency shipped an aarch64 wheel. A per-ref `concurrency` group
   lets the `update-cabs` push cancel the superseded `main` build, so `latest`
   comes from the newest commit. Both architectures install from `uv.lock`
-  (D8). CI's arm64 test job (`Tests (3.13, arm64)`, one Python version by
+  (D8). CI's arm64 test job (`Tests (3.14, arm64)`, one Python version by
   design) catches a missing aarch64 wheel in the locked environment first.
 - **CI runs on pull requests, not on pushes** (#61, hip-cargo 0.5.0): PRs
   into `main` or a `dev-*` branch, the twice-weekly cron (the only run on
@@ -386,7 +394,7 @@ the `[[file]]` entry fought it. hip-cargo has the hook and no such entry.
   PR (`gh workflow run ci.yml --ref <branch>`). The `[skip checks]` gate is
   gone from CI; only `update-cabs` still reads the tag, to avoid re-triggering
   on its own push. The tbump release commit reaches `main` without a PR, so
-  `publish.yml` runs the test suite (3.11, 3.13) before uploading to PyPI.
+  `publish.yml` runs the test suite (3.11, 3.14) before uploading to PyPI.
   `publish-container.yml` publishes `:X.Y.Z` on the tag independently, so a
   release whose tests fail can leave an image with no PyPI release.
 - **Do not restore the `[[file]]` entry for `_container_image.py`,** and do not
@@ -681,7 +689,7 @@ you touch the fixtures.
   `_CANONICAL_DIM_NAMES` guard)
 - `src/meerkat_beams/cache.py` (cache layout, `BAND_GDRIVE_IDS`,
   `ensure_band_bds`, `.partial` atomicity)
-- `pyproject.toml:6-9,25,30-66,136-147` (Python support policy, hip-cargo
+- `pyproject.toml:6-9,29,34-70,140-151` (Python support policy, hip-cargo
   dependency, `[full]` and test-group markers)
 - `.github/workflows/ci.yml:58-244` (test matrix, `latest`, `zarr2` and `lightweight` jobs)
 - `Dockerfile` (`git` layer removed in `2a15cbb`, back since #61 for the katbeam git pin; D8)
@@ -1240,7 +1248,7 @@ The output buffer alone is 225, 1168 and 2335 MB.
   ~0.2 s.
 
 numba already sits in the dependency trees of the packages that call this
-(pfb-imaging, QuartiCal), and 0.68 supports the locked numpy 2.4, Python 3.13 and
+(pfb-imaging, QuartiCal), and 0.68 supports the locked numpy 2.4, Python 3.14 and
 arm64. CI's `latest` job moves only xarray and zarr, so numba's numpy cap does not
 bite there.
 - *Module-level, not a method.* It needs no wizard state. A caller holding stored

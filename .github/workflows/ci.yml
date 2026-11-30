@@ -44,7 +44,7 @@ jobs:
         run: uv run ruff check .
 
   test:
-    # Spelled out so the x86 jobs keep their names ("Tests (3.13)") now that
+    # Spelled out so the x86 jobs keep their names ("Tests (3.14)") now that
     # the matrix has a second axis; branch protection refers to them by name.
     name: Tests (${{ matrix.python-version }}${{ matrix.arch-label }})
     runs-on: ${{ matrix.os }}
@@ -57,13 +57,13 @@ jobs:
         # the [full] scientific stack the tests exercise. Do not add it back.
         # Oldest and newest Python the full install supports: code that passes
         # both rarely breaks in between.
-        python-version: ["3.11", "3.13"]
+        python-version: ["3.11", "3.14"]
         include:
           # One arm64 job, not a second matrix: it is there to catch a
           # dependency without an aarch64 wheel or an architecture-dependent
           # numerical difference, which one Python version is enough for (#43).
           - os: ubuntu-24.04-arm
-            python-version: "3.13"
+            python-version: "3.14"
             arch-label: ", arm64"
 
     steps:
@@ -103,10 +103,10 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v7
 
-      - name: Set up Python 3.13
+      - name: Set up Python 3.14
         uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.14"
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.3.3
