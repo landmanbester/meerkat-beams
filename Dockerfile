@@ -9,12 +9,10 @@ WORKDIR /app
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 
-# Transitional (#61): the lock export has two git+ requirements, so the image
-# needs git. hip-cargo is pinned to git main until 0.5.0 is on PyPI, and katbeam
-# is pinned to git in the dev/test groups; uv keeps one source per package, so
-# that pin reaches the `full` extra too (the image therefore gets git katbeam,
-# with the S-band model). Drop this layer once neither export line is git+
-# (design-decisions.md D8).
+# The lock export has one git+ requirement, katbeam: it is pinned to git in the
+# dev/test groups, and uv keeps one source per package, so that pin reaches the
+# `full` extra too (the image therefore gets git katbeam, with the S-band
+# model). Drop this layer once no export line is git+ (design-decisions.md D8).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*

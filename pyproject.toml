@@ -19,12 +19,10 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    # The generated cli/ modules need hip-cargo 0.5.0 (they import Directory/File
-    # from hip_cargo). Until 0.5.0 is on PyPI, [tool.uv.sources] pins git main,
-    # which still calls itself 0.4.0, so the floor cannot say 0.5.0 yet. Raise it
-    # to >=0.5.0 and drop the git source BEFORE any release: a wheel ignores
-    # [tool.uv.sources], so a release would resolve PyPI 0.4.0 and break (#61).
-    "hip-cargo>=0.4.0",
+    # 0.5.0rc2: the generated cli/ modules import Directory/File from hip_cargo
+    # and call its extras pre-flight (hip_cargo.utils.runner.preflight), both
+    # new in 0.5.0. A pre-release floor also lets pip and uv pick the rc.
+    "hip-cargo>=0.5.0rc2",
 ]
 
 [project.optional-dependencies]
@@ -146,8 +144,3 @@ test = [
     # tests/test_compare_katbeam.py would silently skip in CI.
     "katbeam @ git+https://github.com/ska-sa/katbeam@main; python_version >= '3.11'",
 ]
-
-# Transitional (#61): hip-cargo 0.5.0 templates and generator, ahead of the
-# PyPI release. See design-decisions.md D8; remove when 0.5.0 is published.
-[tool.uv.sources]
-hip-cargo = { git = "https://github.com/landmanbester/hip-cargo", rev = "9e29a0106aee9f7f54b5859e61d98b6e09fa46ae" }

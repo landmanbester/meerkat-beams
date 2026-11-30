@@ -185,9 +185,12 @@ wheels = [
 
 [[package]]
 name = "asciitree"
-version = "0.3.3"
+version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/2d/6a/885bc91484e1aa8f618f6f0228d76d0e67000b0fdd6090673b777e311913/asciitree-0.3.3.tar.gz", hash = "sha256:4aa4b9b649f85e3fcb343363d97564aa1fb62e249677f2e18a96765145cc0f6e", size = 3951, upload-time = "2016-09-05T19:10:42.681Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f0/0f/c9686d87934dbbd59d9dee7fbcd98d0e9c8f44e0c5d4965a5bd2f4385865/asciitree-1.0.0.tar.gz", hash = "sha256:0c396808c13cab27b60cbe402b99ef37fa681c6b59d337a008719efa201cdd07", size = 4940, upload-time = "2026-10-25T17:50:11.174Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3b/6a/6683d280e053ab42276234ba73e648ce0db8dce40adc5d409e7e27aaa037/asciitree-1.0.0-py3-none-any.whl", hash = "sha256:4ec3e9dbf093e4b52577325071c11c669ad6fb180a78f168962d35b535d3f430", size = 5255, upload-time = "2026-10-25T17:50:10.284Z" },
+]
 
 [[package]]
 name = "astropy"
@@ -905,15 +908,20 @@ wheels = [
 
 [[package]]
 name = "hip-cargo"
-version = "0.4.0"
-source = { git = "https://github.com/landmanbester/hip-cargo?rev=9e29a0106aee9f7f54b5859e61d98b6e09fa46ae#9e29a0106aee9f7f54b5859e61d98b6e09fa46ae" }
+version = "0.5.0rc2"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fsspec" },
     { name = "libcst" },
+    { name = "packaging" },
     { name = "pyyaml" },
     { name = "ruff" },
     { name = "typer" },
     { name = "universal-pathlib" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7a/c1/37f420522695363c6a2082470acd4c044bda50048f254e77cce9ceef7d34/hip_cargo-0.5.0rc2.tar.gz", hash = "sha256:01600c856b81461d8cc378f001aa36c879c52bba4bb95bc68ca1baa3673a924e", size = 118159, upload-time = "2026-11-30T20:30:58.006Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/97/ec/55ae6dfc8f83cea6a5df5a4a034fccbf4e2191734d5b9c446d7a5c82f865/hip_cargo-0.5.0rc2-py3-none-any.whl", hash = "sha256:b4d079d3fd06f0ec6bfac706158c0e8610498a3a63d79c5b98d876cfed01e915", size = 127833, upload-time = "2026-11-30T20:30:56.803Z" },
 ]
 
 [package.optional-dependencies]
@@ -1491,8 +1499,8 @@ requires-dist = [
     { name = "astropy", marker = "extra == 'full'" },
     { name = "dask", marker = "extra == 'full'" },
     { name = "gdown", marker = "extra == 'full'", specifier = ">=5.0.0" },
-    { name = "hip-cargo", git = "https://github.com/landmanbester/hip-cargo?rev=9e29a0106aee9f7f54b5859e61d98b6e09fa46ae" },
-    { name = "hip-cargo", extras = ["s3"], marker = "extra == 'full'", git = "https://github.com/landmanbester/hip-cargo?rev=9e29a0106aee9f7f54b5859e61d98b6e09fa46ae" },
+    { name = "hip-cargo", specifier = ">=0.5.0rc2" },
+    { name = "hip-cargo", extras = ["s3"], marker = "extra == 'full'" },
     { name = "katbeam", marker = "extra == 'full'" },
     { name = "matplotlib", marker = "extra == 'full'" },
     { name = "numba", marker = "extra == 'full'" },
@@ -2522,11 +2530,11 @@ wheels = [
 
 [[package]]
 name = "pytz"
-version = "2026.2"
+version = "2026.6"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ff/46/dd499ec9038423421951e4fad73051febaa13d2df82b4064f87af8b8c0c3/pytz-2026.2.tar.gz", hash = "sha256:0e60b47b29f21574376f218fe21abc009894a2321ea16c6754f3cad6eb7cdd6a", size = 320861, upload-time = "2026-05-04T01:35:29.667Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f5/b0/168030b0bfcc334cf09fa3313afdb888d892c8a0027324683d1de0ec277e/pytz-2026.6.tar.gz", hash = "sha256:3b0fc2727707663d6e517936f444fd8a8b240f1fc32f4bf7ee03274245945284", size = 318520, upload-time = "2026-10-29T09:05:47.011Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ec/dd/96da98f892250475bdf2328112d7468abdd4acc7b902b6af23f4ed958ea0/pytz-2026.2-py2.py3-none-any.whl", hash = "sha256:04156e608bee23d3792fd45c94ae47fae1036688e75032eea2e3bf0323d1f126", size = 510141, upload-time = "2026-05-04T01:35:27.408Z" },
+    { url = "https://files.pythonhosted.org/packages/b6/25/564f3fc5b70c1398d706c51f2b1470d0ea0b1b2f96fee67877b6f5bdf3b6/pytz-2026.6-py2.py3-none-any.whl", hash = "sha256:7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3", size = 506321, upload-time = "2026-10-29T09:05:45.14Z" },
 ]
 
 [[package]]
