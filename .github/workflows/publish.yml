@@ -45,7 +45,7 @@ jobs:
       # need. This is the only run that tests the tbump release commit, which
       # goes straight to main without a PR.
       matrix:
-        python-version: ["3.11", "3.13"]
+        python-version: ["3.11", "3.14"]
 
     steps:
       - name: Check out code
