@@ -10,6 +10,8 @@ MeerKAT primary-beam modelling based on the holographic beam models of [M. de Vi
 pip install meerkat-beams[full]
 ```
 
+While meerkat-beams depends on a hip-cargo release candidate (`hip-cargo>=0.5.0rc2`), uv installs it only with pre-releases enabled: `uv pip install --prerelease=allow "meerkat-beams[full]"`, or list `"hip-cargo>=0.5.0rc2"` next to it. pip needs neither.
+
 The `[full]` extra pulls in the scientific stack (`xarray`, `zarr`, `numcodecs`, `astropy`, `scipy`, `numpy`, `matplotlib`, `dask`, `gdown`, `requests`, `katbeam` for the analytic beam model, plus `hip-cargo[s3]` for `s3://` paths). Use plain `meerkat-beams` only if you need the CLI metadata for Stimela without running the implementations locally. Every store the package writes is zarr format 2, whether zarr-python 2 or 3 is installed, so its output stays readable by either. zarr-python 2 needs `xarray<2026.9`: xarray 2026.9 removed its zarr-python 2 support, so with zarr 2 install `meerkat-beams[full]` together with `"zarr<3" "xarray<2026.9"`; meerkat-beams raises an error naming this pin if it finds the incompatible pair.
 
 ### Python support
