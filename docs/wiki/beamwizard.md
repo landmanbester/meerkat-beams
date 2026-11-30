@@ -3,8 +3,8 @@ type: reference
 title: BeamWizard interpolation and rendering internals
 description: beam_model (mdv/katbeam), group (MM/MPM/MPMP) and average (pa/azimuth) selectors, interpolate_beam prefilter/off-cube/spline-order/freq-guard semantics and the freq_extrapolation policy, get_source_coordinates transforms, the lm_to_pixel rotation kernel, optional-image paths, get_time_freq_beam canonical dim_names, enrich_bds_xradio, partition_mueller and the pointing_centre= override, phase centre vs pointing centre (phase_centre=, sky_rotation_matrix, phase_to_pointing_lm), the numba beam_on_grid resampler for stored maps with its accuracy-vs-spacing table, and the nthreads/pa_tolerance/order speed options of get_rotation_averaged_beam.
 tags: [beamwizard, phase-centre, pointing-centre, interpolation, scipy, zarr, xradio, utils, katbeam, baseline-groups, meerkat+, partition-mueller, mueller]
-timestamp: 2026-11-18T07:57:15Z
-last_verified_commit: 0496366
+timestamp: 2026-11-29T18:00:00Z
+last_verified_commit: 193dddb
 ---
 
 # BeamWizard interpolation and rendering internals
@@ -20,7 +20,7 @@ caller who changes a default without reading the inline comments.
 
 ## `interpolate_beam` — the prefilter contract
 
-`_get_prefilter` (`src/meerkat_beams/utils.py:1043-1080`) runs
+`_get_prefilter` (`src/meerkat_beams/utils.py:1053-1090`) runs
 `scipy.ndimage.spline_filter` once per `(var, i, j, order)` key and caches
 the result in `self._prefilters`. The cache's output dtype is **chosen by
 variable kind, not unconditionally `float32`**:
@@ -29,7 +29,7 @@ variable kind, not unconditionally `float32`**:
 out_dtype = np.complex64 if np.iscomplexobj(da) else np.float32
 ```
 
-(`utils.py:1069-1073`). Complex variables (`jones`, `njones`, `mueller`,
+(`utils.py:1079-1083`). Complex variables (`jones`, `njones`, `mueller`,
 `nmueller`) cache as `complex64`; real variables (`stokes`, `nstokes`)
 cache as `float32`. Passing a real output dtype for complex input would
 make scipy implicitly promote it (a version-dependent `UserWarning`), so
@@ -39,9 +39,9 @@ unconditionally `float32` — that was true before the Mueller-term work
 landed (commit `0f2a4f4`, "test: add tests for complex Mueller term") and
 is no longer accurate; treat the dtype-aware rule above as current.
 
-`interpolate_beam` (`utils.py:1194-1241`) calls `map_coordinates` against this
+`interpolate_beam` (`utils.py:1228-1275`) calls `map_coordinates` against this
 cached, already-filtered array with **`prefilter=False`**
-(`utils.py:1238`) — an inline comment at `utils.py:1232` spells out why:
+(`utils.py:1272`) — an inline comment at `utils.py:1267` spells out why:
 `_get_prefilter` already applied `spline_filter`, so flipping
 `prefilter` back to `True` would double-filter the data. Do not do this.
 
@@ -63,13 +63,13 @@ all keep values complex when the source variable is complex. Pinned by
 ### Off-cube policy
 
 `map_coordinates` passes `mode="constant", cval=0.0` explicitly
-(`utils.py:1239-1240`) — coordinates outside the X/Y cube return `0`, not a
+(`utils.py:1273-1274`) — coordinates outside the X/Y cube return `0`, not a
 nearest-edge value or a NaN. Pinned by `test_out_of_range_xy_returns_zero`.
 
 ### Spline order
 
 `_get_prefilter(order=3)` includes `order` in its cache key (`key = var,
-i, j, order`, `utils.py:1046`), since `spline_filter` coefficients depend
+i, j, order`, `utils.py:1056`), since `spline_filter` coefficients depend
 on the requested order and callers requesting different orders must not
 collide in the cache. `interpolate_beam` forwards its own `order`
 parameter to both `_get_prefilter` and the `map_coordinates` call.
@@ -82,9 +82,9 @@ works; before #39 it raised "spline order not supported". Pinned by
 
 ### Frequency guard and the extrapolation policy
 
-`interpolate_beam` first calls `check_freqs` (`utils.py:1171-1192`), which
+`interpolate_beam` first calls `check_freqs` (`utils.py:1205-1226`), which
 raises `ValueError` for any non-finite frequency, and — reporting both the
-requested and available ranges in MHz — for any frequency outside `freq_range` (`utils.py:1162-1169`). Both are
+requested and available ranges in MHz — for any frequency outside `freq_range` (`utils.py:1196-1203`). Both are
 public so callers can validate up front (pfb-imaging checks every chunk on its
 driver before starting workers). What `freq_range` is depends on the wizard's
 policy, set once in the constructor:
@@ -97,7 +97,7 @@ policy, set once in the constructor:
   BDS), with 1 kHz (`FREQ_MATCH_ATOL_HZ`) of slack on the widened bounds
   because the 2026 bottom edge lands exactly on the margin. A frequency `nu`
   beyond the edge plane `nu_e` is evaluated on that plane with the pixel
-  offsets from `(x0, y0)` scaled by `nu / nu_e` (`utils.py:1206-1228`), and one
+  offsets from `(x0, y0)` scaled by `nu / nu_e` (`utils.py:1247-1262`), and one
   `log.warning` per wizard names the requested range, the BDS range and the
   margin. The error message beyond the margin gains
   `(extrapolation margin ±X MHz)`.
@@ -119,10 +119,10 @@ override. Rationale and measured accuracy: `design-decisions.md` D19. Tests:
 ## `get_source_coordinates` — sky-to-beam-pixel transform
 
 ```python
-def get_source_coordinates(self, srcpos, times=None, loc=None, signs=(1, 1), swap=False):
+def get_source_coordinates(self, srcpos, times=None, loc=None, signs=(1, 1), swap=False, pointing_centre=None):
 ```
 
-(`utils.py:1133-1139`). For each requested time, transforms `srcpos` and the
+(`utils.py:1152-1194`). For each requested time, transforms `srcpos` and the
 pointing centre to `AltAz`, then computes the source's separation and
 position angle relative to the centre. Those are converted to beam-pixel
 offsets via the BDS's `dx`/`dy`/`x0`/`y0` attrs:
@@ -132,14 +132,23 @@ x = signs[0] * seps.deg * np.sin(angles.rad)
 y = signs[1] * seps.deg * np.cos(angles.rad)
 if swap:
     x, y = y, x
+if self.flip_y:
+    y = -y
 return np.array(self.lm_to_pixel(x, y)), seps, angles
 ```
 
-(`utils.py:1156-1160`); the degrees-to-pixel step is `lm_to_pixel`, below. The `signs`/`swap` keyword arguments are not dead
+(`utils.py:1186-1194`); the degrees-to-pixel step is `lm_to_pixel`, below.
+`flip_y` negates the beam-frame `m` after `signs`/`swap`, as `lm_to_pixel`'s
+`angle` path does for the renders, so a point gain samples the pixel the
+rendered maps do at the same time. Before `193dddb` it was not applied here,
+and on the L cube the point gain 0.4 deg out was 3% above the
+rotation-averaged map at 1300 MHz (`beam-orientation.md` has the numbers).
+Pinned by `test_source_coordinates_sample_the_rendered_pixel`. The `signs`/`swap` keyword arguments are not dead
 parameters — they are the exact lever the beam-orientation validation
 tooling's `flip_x`/`flip_y`/`swap_xy` perturbations twiddle (see
 `beam-orientation.md`); mirroring or transposing the sky→pixel map this
-way is how that tooling falsifies candidate orientation conventions.
+way is how that tooling falsifies candidate orientation conventions. They
+act before `flip_y`, so they now perturb the flipped default.
 
 If `times` is omitted, the method falls back to `self.times`. The
 FITS-image construction branch of `BeamWizard.__init__` sets
@@ -164,36 +173,39 @@ def lm_to_pixel(self, l, m, angle=None) -> Tuple[np.ndarray, np.ndarray]:
     return xp, yp
 ```
 
-(`utils.py:1091-1122`). Public. It maps `(l, m)` offsets from the pointing
+(`utils.py:1092-1125`). Public. It maps `(l, m)` offsets from the pointing
 centre, in degrees, to BDS pixel coordinates. With `angle` (the parallactic
 angle, radians) the sky-frame offsets are first taken into the beam frame.
 That transform is a rotation **combined with a flip of `l`** (determinant
 −1): `angle=0` gives `(-l, m)`, so it is not the same as `angle=None`, which
 applies no transform. **`flip_y`** (a class attribute, default `True`,
-`utils.py:773`) then negates the beam-frame `m`, flipping the supplied pattern
+`utils.py:774`) then negates the beam-frame `m`, flipping the supplied pattern
 vertically, so by default `angle=0` gives `(-l, -m)`. It is the interim
 orientation fix described in `beam-orientation.md`; `angle=None` is never
 flipped. The two renders (`get_rotation_averaged_beam`,
 `get_time_freq_beam`) use the `angle` path; `core/bds_to_fits.py` and
-`get_source_coordinates` use the plain scaling.
+`get_source_coordinates` use the plain scaling, and `get_source_coordinates`
+applies `flip_y` itself beforehand.
 
 This is the only place the renders' sky-to-beam transform and the
 degrees-to-pixel scaling are written. It is **not** the whole orientation
 convention: `get_source_coordinates` derives its beam-frame offsets
 separately, from a separation and position angle with its own
-`signs`/`swap`, so a change of convention (still provisional —
-`beam-orientation.md`) is two edits, here and there, rather than four. It
+`signs`/`swap` and its own copy of the `flip_y` negation, so a change of
+convention (still provisional — `beam-orientation.md`) is two edits, here and
+there, rather than four; `test_source_coordinates_sample_the_rendered_pixel`
+fails if only one is made. It
 returns a tuple rather than a stacked array because `bds_to_fits` passes 1-D
 `l` and `m` of different lengths; callers stack with `np.array(...)` to get
 `interpolate_beam`'s `xpyp`.
 
 Three private helpers complete the kernel:
 
-- `_parallactic_angles(times, loc=None, pointing_centre=None)` (`utils.py:1134-1147`) —
+- `_parallactic_angles(times, loc=None, pointing_centre=None)` (`utils.py:1137-1150`) —
   the position angle from the pointing centre to the north celestial pole in
   `AltAz`, in radians. `pointing_centre=None` is the wizard's own; a supplied
   one is used for that call only (see `pointing_centre=` below).
-- `_resolve_times(times)` (`utils.py:1124-1132`) — `times`, else the attached
+- `_resolve_times(times)` (`utils.py:1127-1135`) — `times`, else the attached
   image's time axis, else the documented `RuntimeError`.
 - `_coarsen_grid` / `_upsample_planes` (`utils.py:177-205`, module level) —
   `pixel_stepping`: subsample the l/m grid, then bilinearly interpolate the
@@ -235,13 +247,13 @@ BDS-only: `interpolate_beam` still works (it only needs the BDS), but the
 and `times` returns `None` rather than raising. Two methods populate
 image-derived state after the fact:
 
-- `attach_image(image_name)` (`utils.py:944`) — attaches a FITS or xradio
+- `attach_image(image_name)` (`utils.py:954`) — attaches a FITS or xradio
   zarr image (any path-like, including the CLI's `UPath`, since #38) after construction (or swaps the image on an existing
   wizard), populating the **phase centre** (the image's reference
   direction), WCS, default l/m grid, and time axis (the latter only for
   xradio-zarr images; FITS images still leave `times` as `None`). The
   pointing centre follows the phase centre unless set explicitly.
-- `set_pointing_centre(pointing_centre, times=None)` (`utils.py:993`) — supplies just
+- `set_pointing_centre(pointing_centre, times=None)` (`utils.py:1003`) — supplies just
   a pointing centre (and optionally a time axis). Without an image this is
   the image-free path used by `scripts/test_beam_orientation.py`; the WCS
   and default l/m grid remain unavailable, so methods that fall back to the
@@ -260,7 +272,7 @@ Pinned by `test_construct_without_image`, `test_no_image_attrs_raise`,
 
 ## `get_time_freq_beam` — canonical `dim_names` only
 
-`get_time_freq_beam` (`utils.py:1802`) writes the full `(ij, time, freq,
+`get_time_freq_beam` (`utils.py:1843`) writes the full `(ij, time, freq,
 x, y)` beam cube to a zarr store, computing each time/ij plane by rotating
 the l/m grid by the parallactic angle and calling `interpolate_beam`.
 
@@ -275,14 +287,14 @@ if tuple(dim_names) != _CANONICAL_DIM_NAMES:
     raise ValueError(...)
 ```
 
-(`utils.py:1875-1882`). Real permutation of the data layout is not
+(`utils.py:1918-1924`). Real permutation of the data layout is not
 implemented — passing a differently-ordered tuple would relabel the dims
 without reordering the underlying array (silent corruption), so any
 non-canonical tuple raises `ValueError` instead. Pinned by
 `test_time_freq_beam_rejects_non_canonical_dim_names`.
 
 Both the beam-variable dataset and the coordinate datasets are created
-with `fill_value=None` (`utils.py:1986` and `:1681`) rather than zarr's
+with `fill_value=None` (`utils.py:2027` and `:2035`) rather than zarr's
 default `fill_value=0`. With the default, `xarray.open_zarr`'s
 `mask_and_scale=True` treats stored `0.0` as "unwritten" and masks it to
 `NaN` on read — which corrupts genuine zero coordinates (e.g. `l=0.0`) or
@@ -305,7 +317,7 @@ cache does: `complex64` for complex beams, `float32` for real ones — see
 ## `enrich_bds_xradio`
 
 `enrich_bds_xradio(zarr_path, bw, output_var, polarizations)`
-(`utils.py:2034`) post-processes a zarr store already written by
+(`utils.py:2075`) post-processes a zarr store already written by
 `get_time_freq_beam` into xradio schema:
 
 - converts the `l`/`m` coordinate arrays from degrees to radians in place;
@@ -531,6 +543,15 @@ chunks, which is why it is not what `partition_mueller` does. `partition_mueller
 takes `pointing_centre=` (was `field_centre=`) and `phase_centre=` and passes both
 through.
 
+`get_source_coordinates` and `get_time_variable_beamgain` take the same
+`pointing_centre=` (ratt-ru/pfb-imaging#417): `None` is the wizard's own, a
+supplied one is used for that call only. Before it, a wizard with an image
+attached could evaluate a source's gain only about the image's phase centre
+(the default pointing), so a caller with one pointing per snapshot — an
+on-the-fly scan — had to mutate the wizard per call. Pinned by
+`tests/test_phase_centre.py::test_source_gain_takes_a_per_call_pointing_centre`
+and `::test_source_coordinates_need_no_stored_centre_with_a_per_call_pointing`.
+
 ## Phase centre and pointing centre
 
 Issue #57. The **pointing centre** is where the dishes track: the beam is centred on
@@ -715,7 +736,7 @@ on the code before the fix.
 ## Sources
 
 - `src/meerkat_beams/utils.py:208-279` (`OFF_SKY_DEG`, `_local_frame`,
-  `sky_rotation_matrix`, `phase_to_pointing_lm`), `utils.py:890-1041`
+  `sky_rotation_matrix`, `phase_to_pointing_lm`), `utils.py:896-1051`
   (`pointing_centre`/`phase_centre` properties, `attach_image`,
   `set_pointing_centre`, `_phase_rotation`, `_to_pointing_frame`);
   `src/meerkat_beams/core/bds_to_xradio.py` (`parse_pointing_centre`);
@@ -725,21 +746,21 @@ on the code before the fix.
   `bilinear_parallel`, `PARALLEL_LOCK`),
   `tests/test_beam_on_grid.py`, `scripts/beam_on_grid_accuracy.py`
 
-- `src/meerkat_beams/utils.py:1043-1080` (`_get_prefilter`)
-- `src/meerkat_beams/utils.py:1133-1160` (`get_source_coordinates`)
-- `src/meerkat_beams/utils.py:177-205,1082-1131` (`_coarsen_grid`, `_upsample_planes`,
+- `src/meerkat_beams/utils.py:1053-1090` (`_get_prefilter`)
+- `src/meerkat_beams/utils.py:1152-1194` (`get_source_coordinates`)
+- `src/meerkat_beams/utils.py:177-205,1092-1150` (`_coarsen_grid`, `_upsample_planes`,
   `lm_to_pixel`, `_resolve_times`, `_parallactic_angles`)
-- `src/meerkat_beams/utils.py:1194-1241` (`interpolate_beam`)
-- `src/meerkat_beams/utils.py:1162-1192` (`freq_range`, `check_freqs`)
-- `src/meerkat_beams/utils.py:944-991` (`attach_image`)
+- `src/meerkat_beams/utils.py:1228-1275` (`interpolate_beam`)
+- `src/meerkat_beams/utils.py:1196-1226` (`freq_range`, `check_freqs`)
+- `src/meerkat_beams/utils.py:954-1001` (`attach_image`)
 - `src/meerkat_beams/utils.py` (`GROUP_TELESCOPES`, `_build_group_bds`,
   `_align_group_freqs`, `_check_group_grids`, the `group` branch of `__init__`)
 - `src/meerkat_beams/cache.py` (`ensure_group_bds`, `GROUP_PRODUCTS`)
 - `tests/test_beam_wizard_group.py`, `tests/test_group_bds.py`
-- `src/meerkat_beams/utils.py:993-1008` (`set_pointing_centre`)
-- `src/meerkat_beams/utils.py:1802-2018` (`get_time_freq_beam`)
-- `src/meerkat_beams/utils.py:1875-1882` (`_CANONICAL_DIM_NAMES` guard)
-- `src/meerkat_beams/utils.py:2034-2123` (`enrich_bds_xradio`)
+- `src/meerkat_beams/utils.py:1003-1018` (`set_pointing_centre`)
+- `src/meerkat_beams/utils.py:1843-2067` (`get_time_freq_beam`)
+- `src/meerkat_beams/utils.py:1918-1924` (`_CANONICAL_DIM_NAMES` guard)
+- `src/meerkat_beams/utils.py:2075-2164` (`enrich_bds_xradio`)
 - commit `0f2a4f4` ("test: add tests for complex Mueller term" — landed the
   dtype-aware prefilter cache)
 - `tests/test_beam_wizard.py`: `test_prefilter_is_cached`,

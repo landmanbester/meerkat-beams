@@ -763,7 +763,8 @@ class BeamWizard(object):
     expose the evaluable range so callers can validate up front.
 
     ``flip_y`` (class attribute, default ``True``) flips the supplied beam
-    patterns vertically in the beam frame, after the parallactic rotation, as
+    patterns vertically in the beam frame, after the parallactic rotation, in
+    the renders and in ``get_source_coordinates`` alike, as
     ``docs/beam_orientation_diagram.pdf`` says the MdV patterns must be. It is
     an interim fix until the reference beams are regenerated in the right
     orientation; set ``wizard.flip_y = False`` for the previous behaviour.
@@ -1099,14 +1100,16 @@ class BeamWizard(object):
         With ``flip_y`` (the default) the beam-frame ``m`` is then negated,
         flipping the supplied pattern vertically, so ``angle=0`` gives
         ``(-l, -m)``. ``angle=None`` is never flipped: it is the plain
-        degrees-to-pixel scaling that ``get_source_coordinates`` and
-        ``bds_to_fits`` use in the BDS's own frame.
+        degrees-to-pixel scaling that ``get_source_coordinates`` (which applies
+        ``flip_y`` itself, beforehand) and ``bds_to_fits`` use in the BDS's own
+        frame.
 
         This is the only place the sky-to-beam transform of the rendered beams
         (``get_rotation_averaged_beam``, ``get_time_freq_beam``) and the
         degrees-to-pixel scaling are written down. ``get_source_coordinates``
         derives its beam-frame offsets separately, from a separation and
-        position angle, and uses this method for the scaling only. The
+        position angle, applies the same ``flip_y`` and uses this method for
+        the scaling only. The
         orientation convention is still provisional, see
         ``docs/wiki/beam-orientation.md``.
 
@@ -1153,9 +1156,20 @@ class BeamWizard(object):
         loc: Optional[EarthLocation] = None,
         signs=(1, 1),
         swap=False,
+        pointing_centre: Optional[SkyCoord] = None,
     ):
-        """
-        Given a sky position and a list of times, derives the in-beam coordinates of the source (in beam pixels)
+        """Derive the in-beam coordinates (beam pixels) of a sky position at each time.
+
+        The offsets are taken in the beam frame from the alt-az separation and
+        position angle, then ``signs``/``swap`` apply, then ``flip_y`` negates
+        the beam-frame ``m`` exactly as ``lm_to_pixel``'s ``angle`` path does
+        for the renders, so ``get_time_variable_beamgain`` samples the pixel
+        ``get_rotation_averaged_beam`` would at the same time.
+
+        ``pointing_centre=None`` uses the wizard's own pointing centre (which
+        raises if there is none). A supplied one is used for this call only and
+        is not stored, so one wizard can serve many pointings, as for
+        ``_parallactic_angles``.
         """
         if loc is None:
             loc = self.default_location
@@ -1163,7 +1177,7 @@ class BeamWizard(object):
         # convert positions to alt-az
         frame = AltAz(obstime=times, location=loc)
         altaz_src = srcpos.transform_to(frame)
-        altaz_centre = self.pointing_centre.transform_to(frame)
+        altaz_centre = (self.pointing_centre if pointing_centre is None else pointing_centre).transform_to(frame)
         # get angle and separation of source w.r.t. centre
         angles = altaz_centre.position_angle(altaz_src)
         seps = altaz_centre.separation(altaz_src)
@@ -1173,6 +1187,10 @@ class BeamWizard(object):
         y = signs[1] * seps.deg * np.cos(angles.rad)
         if swap:
             x, y = y, x
+        # the same vertical flip lm_to_pixel's angle path gives the renders, so a
+        # point gain samples the pixel the rendered maps do
+        if self.flip_y:
+            y = -y
         return np.array(self.lm_to_pixel(x, y)), seps, angles
 
     @property
@@ -1306,6 +1324,7 @@ class BeamWizard(object):
         var: str = "nstokes",
         i: str = "I",
         j: str = "I",
+        pointing_centre: Optional[SkyCoord] = None,
     ) -> np.ndarray:
         """
         Compute time-variable beam gain for a source at fixed sky coordinates.
@@ -1324,6 +1343,12 @@ class BeamWizard(object):
                  weighted by (freq/freq[0])^spi.
             var: Beam variable to interpolate ('nstokes', 'stokes', 'njones', 'jones')
             i, j: Stokes or Jones indices (e.g., "I", "Q", 0, 1)
+            pointing_centre: Where the dishes point. If None (default), uses the
+                    wizard's pointing_centre (set explicitly, else an attached
+                    image's phase centre), which raises if neither is available.
+                    A supplied SkyCoord is used for this call only and is not
+                    stored, so one wizard can serve many pointings (for example
+                    every snapshot of an on-the-fly scan).
 
         Returns:
             Beam gain values as np.ndarray:
@@ -1334,7 +1359,7 @@ class BeamWizard(object):
             RuntimeError: If times are not available and not provided.
             ValueError: If both freq and num_freq are specified.
         """
-        xpyp, seps, angles = self.get_source_coordinates(coord, times=times, loc=loc)
+        xpyp, seps, angles = self.get_source_coordinates(coord, times=times, loc=loc, pointing_centre=pointing_centre)
 
         freq, norm_weights = self._resolve_freqs(freq, num_freq, spi)
 

@@ -1248,6 +1248,31 @@ def test_flip_y_off_restores_the_unflipped_transform(bw, monkeypatch):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("flip_y", [True, False])
+@pytest.mark.parametrize(("pa_deg", "sep_deg"), [(30.0, 0.4), (200.0, 0.6), (290.0, 0.3)])
+def test_source_coordinates_sample_the_rendered_pixel(bw, monkeypatch, flip_y, pa_deg, sep_deg):
+    """A point gain samples the beam pixel the renders do at the same time, flipped or not.
+
+    get_source_coordinates takes its beam-frame offsets from an alt-az position
+    angle; the renders take sky (l, m) through lm_to_pixel at the parallactic
+    angle. They must land on one pixel, or get_time_variable_beamgain and
+    get_rotation_averaged_beam disagree off-axis (a 3% gain error at 1.3 GHz
+    0.4 deg out on the L cube before flip_y reached get_source_coordinates).
+    The synthetic beam is radially symmetric, so pixels are compared, not values.
+    """
+    monkeypatch.setattr(bw, "flip_y", flip_y)
+    times = Time("2024-01-01T00:00:00") + np.linspace(0, 6, 7) * u.hour
+    centre = bw.pointing_centre
+    src = centre.directional_offset_by(pa_deg * u.deg, sep_deg * u.deg)
+    got, _, _ = bw.get_source_coordinates(src, times=times)
+    pa, sep = centre.position_angle(src).rad, centre.separation(src).deg
+    q = bw._parallactic_angles(times)
+    want = np.array(bw.lm_to_pixel(np.full(q.shape, sep * np.sin(pa)), np.full(q.shape, sep * np.cos(pa)), angle=q))
+    # up to 24 pixels apart with the old unflipped get_source_coordinates
+    np.testing.assert_allclose(got, want, rtol=0, atol=5e-3)
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("lat_deg", [None, 52.9])
 def test_rotation_angle_is_the_textbook_parallactic_angle(bw, lat_deg):
     """The angle the renders rotate by is q = atan2(sin H, tan(lat) cos(dec) - sin(dec) cos H).
