@@ -5,8 +5,8 @@ description = "MeerKAT beam interpolator"
 readme = "README.md"
 # Python support policy: 3.10 is supported ONLY for the lightweight base
 # install (CLI + container dispatch via hip-cargo); the [full] scientific
-# stack targets 3.11-3.13 and the CI test matrix deliberately excludes 3.10.
-requires-python = ">=3.10, <3.14"
+# stack targets 3.11+ and the CI test matrix deliberately excludes 3.10.
+requires-python = ">=3.10"
 license = "MIT"
 authors = [
     { name = "landmanbester", email = "lbester@sarao.ac.za" }
@@ -17,6 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
     # 0.5.0rc2: the generated cli/ modules import Directory/File from hip_cargo
