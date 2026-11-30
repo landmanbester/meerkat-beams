@@ -5,6 +5,23 @@ All notable changes to meerkat-beams are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0rc2] - 2026-11-30
+
+### CI
+
+- Bracket the test matrix at 3.11 and 3.14, arm64 on 3.14
+
+### Documentation
+
+- Record Python 3.14 support and the uncapped requires-python
+- Uv installs the 0.4.0rc1 release only with pre-releases enabled
+
+### Other
+
+- Drop the <3.14 cap on requires-python
+- Say uv needs --prerelease=allow for the hip-cargo rc floor
+
+
 ## [0.4.0rc1] - 2026-11-30
 
 ### Added
@@ -283,6 +300,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add parametrized BDS regression tests for mdv_beams_to_bds
 
 
+[0.4.0rc2]: https://github.com/landmanbester/meerkat-beams/compare/v0.4.0rc1...v0.4.0rc2
 [0.4.0rc1]: https://github.com/landmanbester/meerkat-beams/compare/v0.3.0...v0.4.0rc1
 [0.3.0]: https://github.com/landmanbester/meerkat-beams/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/landmanbester/meerkat-beams/compare/v0.1.0...v0.2.0

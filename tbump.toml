@@ -1,5 +1,5 @@
 [version]
-current = "0.4.0rc1"
+current = "0.4.0rc2"
 
 # Version format: PEP 440 with optional pre-release and post-release
 regex = '''

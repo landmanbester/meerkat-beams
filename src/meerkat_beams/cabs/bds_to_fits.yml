@@ -5,7 +5,7 @@ cabs:
     name: bds_to_fits
     info:
       Renders a beam dataset (BDS) to eidos-compatible FITS beam cubes
-    image: ghcr.io/landmanbester/meerkat-beams:latest
+    image: ghcr.io/landmanbester/meerkat-beams:0.4.0rc2
     inputs:
       bds-path:
         info:
