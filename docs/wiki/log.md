@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-11-30T20:47:14Z
+timestamp: 2026-11-30T21:01:34Z
 ---
 
 # Wiki changelog
@@ -797,3 +797,10 @@ Issue #57, second PR.
   xarray line is gone. D10 — `cliff.toml` matches hip-cargo's template (first
   line rendered in the template; `BREAKING CHANGE:` footers now count).
   `pyproject.toml` line references re-mapped. Stamped `036a8ba`.
+
+## 2026-11-30 — uv and the hip-cargo rc floor (verified at `9a49d43`)
+
+- `design-decisions.md`: D8 no longer claims the `>=0.5.0rc2` floor lets uv
+  pick the rc. uv allows a named pre-release only for a direct requirement,
+  so `uv pip install meerkat-beams==0.4.0rc1` fails without
+  `--prerelease=allow`; pip installs it. Stamped `9a49d43`.

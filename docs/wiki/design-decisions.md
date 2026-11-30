@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-11-30T20:47:14Z
-last_verified_commit: 036a8ba
+timestamp: 2026-11-30T21:01:34Z
+last_verified_commit: 9a49d43
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -255,8 +255,13 @@ emits the unquoted form, so the cab had to be regenerated to keep
 the floor itself is expected to keep moving. It is now
 **`hip-cargo>=0.5.0rc2`** (#61): the generated `cli/*.py` imports
 `Directory`/`File` from `hip_cargo` and calls `hip_cargo.utils.runner.preflight`,
-neither of which 0.4.0 has. Naming a pre-release in the floor is what lets pip
-and uv select the rc at all; raise it to `>=0.5.0` once that is on PyPI.
+neither of which 0.4.0 has. pip accepts the rc because the specifier names a
+pre-release. uv applies that rule only to *direct* requirements: this repo's
+own lock resolves it, but `uv pip install meerkat-beams==0.4.0rc1` fails
+(`pre-releases weren't enabled`) unless the user passes `--prerelease=allow`
+or requires `hip-cargo>=0.5.0rc2` alongside. Checked against PyPI right after
+the 0.4.0rc1 release. Raise the floor to `>=0.5.0` once that is on PyPI, which
+removes the problem.
 
 **Transitional exception (#61, closed).** While conforming to hip-cargo 0.5.0
 ahead of any 0.5.0 on PyPI, `[tool.uv.sources]` pinned hip-cargo to a
