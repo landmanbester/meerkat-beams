@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-11-29T18:00:00Z
+timestamp: 2026-11-30T20:47:14Z
 ---
 
 # Wiki changelog
@@ -783,3 +783,17 @@ Issue #57, second PR.
 - `beamwizard.md`: `get_source_coordinates` and `lm_to_pixel` sections say
   where the flip is applied and name the test that pins it; every `utils.py`
   line reference re-mapped (several predated `4006a1d`). Stamped `193dddb`.
+
+## 2026-11-30 — hip-cargo 0.5.0rc2 from PyPI, ahead of 0.4.0rc1 (verified at `036a8ba`)
+
+- `design-decisions.md`: D8 — the floor is `hip-cargo>=0.5.0rc2` from PyPI
+  and the `[tool.uv.sources]` git pin is gone (transitional exception
+  closed); the image's `git` layer now serves katbeam alone. D5 — every
+  `[full]` requirement is marked `python_version >= '3.11'`, so a 3.10
+  `[full]` install is empty and the pre-flight sends every command to the
+  container (`tests/test_extras.py`). D18 — the wrapper's pre-flight checks
+  `[full]` from metadata but only warns on versions, so the module-scope
+  zarr/xarray check is still what sends `auto` to the container; the 3.10
+  xarray line is gone. D10 — `cliff.toml` matches hip-cargo's template (first
+  line rendered in the template; `BREAKING CHANGE:` footers now count).
+  `pyproject.toml` line references re-mapped. Stamped `036a8ba`.

@@ -17,7 +17,7 @@ The `[full]` extra pulls in the scientific stack (`xarray`, `zarr`, `numcodecs`,
 | Python | Support |
 |---|---|
 | 3.11 – 3.13 | Full: `[full]` scientific stack, tested in CI |
-| 3.10 | Lightweight only: base install (CLI + hip-cargo container dispatch via `--backend docker/podman/...`). The `[full]` stack is neither tested nor supported on 3.10. |
+| 3.10 | Lightweight only: base install (CLI + hip-cargo container dispatch via `--backend docker/podman/...`). The `[full]` stack is neither tested nor supported on 3.10, and `[full]` installs nothing extra there. |
 
 On 3.10 the base install lets you run every `mbeams` command by dispatching the actual computation to the container image — nothing scientific runs natively. CI pins this with a dedicated lightweight-install job; the test matrix itself starts at 3.11 (do not add 3.10 to it).
 

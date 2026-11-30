@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-11-19T15:14:26Z
-last_verified_commit: 18c32fa
+timestamp: 2026-11-30T20:47:14Z
+last_verified_commit: 036a8ba
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -140,14 +140,25 @@ Python, as in hip-cargo's template since 0.5.0; #61) and instead pinned by
 a dedicated `lightweight` CI job that installs only the base package and
 checks `mbeams --help` on 3.10. Test-group deps in `pyproject.toml` carry
 `python_version >= '3.11'` markers for the same reason
-(`xarray-ms`, `msv4-utils`).
+(`xarray-ms`, `msv4-utils`). Since hip-cargo 0.5.0 **every** `[full]`
+requirement carries that marker too (hip-cargo's template rule;
+`tests/test_extras.py` fails on an unmarked line). Packaging has no
+per-extra `requires-python`, so the marker is the only way to make a 3.10
+`pip install meerkat-beams[full]` install nothing. The generated CLI's
+pre-flight (D18) then finds no `[full]` requirement that applies and sends
+every command to the container, printing
+`meerkat-beams[full] does not support this environment (Python 3.10...)`.
+Before, `[full]` on 3.10 installed an untested stack (`xarray>=2025.6` plus
+every unmarked package), and commands ran natively on it.
 
 **Consequences:** Do not add 3.10 to the main test matrix. A CLI-only
 change intended to work on 3.10 should be smoke-tested against the base
-install, not the full test suite.
+install, not the full test suite. A new `[full]` requirement needs
+`; python_version >= '3.11'`, joined with `and` to any marker it already has.
 
-**Source:** `pyproject.toml:6-9`; `.github/workflows/ci.yml` (the `test`
-matrix and the `lightweight` job); CLAUDE.md ("Conventions" section).
+**Source:** `pyproject.toml:6-9,30-66`; `tests/test_extras.py`;
+`.github/workflows/ci.yml` (the `test` matrix and the `lightweight` job);
+CLAUDE.md ("Conventions" section).
 
 ## D6 — Band cache under `MBEAMS_CACHE_DIR`
 
@@ -233,7 +244,7 @@ because recent cli↔cab fixes (list-default round-tripping, `image:`
 persistence) were not yet in a tagged release. A git dependency blocks a
 clean PyPI publish and is why the Dockerfile installed `git` at all.
 
-**Decision:** Resolved from PyPI rather than git (`pyproject.toml:22`,
+**Decision:** Resolved from PyPI rather than git (`pyproject.toml:25`,
 commit `3bb9b3d`); `uv.lock` confirms the resolved source is
 `{ registry = "https://pypi.org/simple" }`, not a git ref. The transitional
 git-main pin is gone from `pyproject.toml`. The floor has since moved to
@@ -241,16 +252,18 @@ git-main pin is gone from `pyproject.toml`. The floor has since moved to
 `cabs/mdv_to_xradio.yml` default from `'-1'` to `-1` — the newer generator
 emits the unquoted form, so the cab had to be regenerated to keep
 `test_roundtrip.py` green. What D8 settles is the *source* (PyPI, not git);
-the floor itself is expected to keep moving.
+the floor itself is expected to keep moving. It is now
+**`hip-cargo>=0.5.0rc2`** (#61): the generated `cli/*.py` imports
+`Directory`/`File` from `hip_cargo` and calls `hip_cargo.utils.runner.preflight`,
+neither of which 0.4.0 has. Naming a pre-release in the floor is what lets pip
+and uv select the rc at all; raise it to `>=0.5.0` once that is on PyPI.
 
-**Transitional exception (#61, open).** Conforming to hip-cargo 0.5.0 needs
-its generator before 0.5.0 is on PyPI, so `[tool.uv.sources]` pins hip-cargo
-to a git-main commit (`9e29a01`, after hip-cargo#136). Git main still reports `0.4.0`, so the
-floor reads `>=0.4.0` although the regenerated `cli/*.py` imports
-`Directory`/`File` from `hip_cargo`, which 0.4.0 lacks. **Before any
-release:** raise the floor to `>=0.5.0` and delete the `[tool.uv.sources]`
-entry. A wheel ignores `[tool.uv.sources]`, so releasing with the pin would
-resolve PyPI 0.4.0 and break every lightweight install's CLI.
+**Transitional exception (#61, closed).** While conforming to hip-cargo 0.5.0
+ahead of any 0.5.0 on PyPI, `[tool.uv.sources]` pinned hip-cargo to a
+git-main commit (last `9e29a01`). Git main still reported `0.4.0`, so the
+floor could not name 0.5.0 meanwhile, and a release cut in that state would
+have resolved PyPI 0.4.0 (a wheel ignores `[tool.uv.sources]`). The pin was
+removed when 0.5.0rc2 reached PyPI, before the 0.4.0rc1 release.
 
 **Consequences:** The `git` install layer in the Dockerfile, present
 *solely* for the git dependency, has been removed (commit `2a15cbb`): the
@@ -261,19 +274,20 @@ and was closed on 2026-07-27. The only git dependency left in
 
 Since #61 the image installs the locked `[full]` stack (`uv export --locked
 --no-dev --extra full`, then the package with `--no-deps`), and `git` is
-back. Two `git+` requirements reach that export: the transitional hip-cargo
-pin above, and `katbeam` — uv keeps one source per package, so the dev/test
-git pin also replaces the `[full]` extra's PyPI requirement in the lock.
-The image therefore carries git-main katbeam (S-band model included), unlike
-a `pip install meerkat-beams[full]`. Drop the `git` layer once neither
-export line is `git+` (`uv export --no-dev --extra full | grep git+`).
+back. One `git+` requirement reaches that export, `katbeam` (the hip-cargo
+pin above was the other until it was removed): uv keeps one source per
+package, so the dev/test git pin also replaces the `[full]` extra's PyPI
+requirement in the lock. The image therefore carries git-main katbeam (S-band
+model included), unlike a `pip install meerkat-beams[full]`. Drop the `git`
+layer once no export line is `git+` (`uv export --no-dev --extra full | grep
+git+`), i.e. when katbeam publishes the S-band model and the D11 pin goes.
 
-**Source:** `pyproject.toml:22`; commits `3bb9b3d` ("build: depend on
+**Source:** `pyproject.toml:25`; commits `3bb9b3d` ("build: depend on
 hip-cargo>=0.3.0") and `4b07822` ("build: upgrade hip-cargo >= 0.4.0");
 `uv.lock` (`hip-cargo` package entry, `source =
 { registry = ... }`); issue #16 ("M2: Re-pin from hip-cargo git main to
 the next tagged release", closed 2026-07-27); `Dockerfile`; commit
-`2a15cbb`; issue #61 (`[tool.uv.sources]` in `pyproject.toml`).
+`2a15cbb`; issue #61 (the `[tool.uv.sources]` pin and its removal).
 
 ## D9 — "No PyPI release" decision reversed
 
@@ -375,20 +389,22 @@ the `[[file]]` entry fought it. hip-cargo has the hook and no such entry.
 - **`CHANGELOG.md` is generated and hand edits do not survive.** `git-cliff -o`
   rewrites the file from full git history on every release, so it is not a
   prepend. Changelog defects must be fixed in `cliff.toml`.
-- **Two `commit_preprocessors` deviate from hip-cargo's `cliff.toml`,** both
-  forced by this repo's pre-enforcement history. (1) `(?s)\r?\n.*` → `""`
-  strips commit bodies: conventional commits already expose only their subject
-  as `commit.message`, but `filter_unconventional = false` keeps unconventional
-  ones whole, and PR #8's squash body alone rendered 600 of the seeded
-  changelog's 640 lines. (2) ` \(#[0-9]+\)$` → `""` drops GitHub's trailing
-  squash suffix, which the body template already renders as a linked
-  reference. Both are no-ops for well-formed conventional commits, so they can
-  stay indefinitely.
-- **Breaking changes are marked from the subject's `!`** (`refactor!: ...`),
-  added for 0.4.0 (D21). The body template prefixes such a commit with
-  `**BREAKING:**`, and `protect_breaking_commits = true` keeps a skip parser
-  from dropping it. A `BREAKING CHANGE:` footer alone is **not** enough here:
-  preprocessor (1) strips the body before git-cliff parses it.
+- **Only the first line of a commit message is rendered.** Conventional
+  commits already expose only their subject as `commit.message`, but
+  `filter_unconventional = false` keeps unconventional ones whole, and PR #8's
+  squash body alone once rendered 600 of the seeded changelog's 640 lines. The
+  body template therefore renders `commit.message | split(pat="\n") | first`.
+  This repo used to strip bodies with a `(?s)\r?\n.*` preprocessor instead;
+  hip-cargo 0.5.0's template moved the cut into the template so that the body
+  reaches git-cliff's parser, and `cliff.toml` now matches it (#61; the
+  rendered changelog was byte-identical before and after). One preprocessor
+  remains, `(?m) \(#[0-9]+\)$` → `""`, which drops GitHub's trailing squash
+  suffix that the body template already renders as a linked reference.
+- **Breaking changes are marked from the subject's `!`** (`refactor!: ...`)
+  **or a `BREAKING CHANGE:` footer**; the `!` form was added for 0.4.0 (D21).
+  The body template prefixes such a commit with `**BREAKING:**`, and
+  `protect_breaking_commits = true` keeps a skip parser from dropping it. The
+  footer form works only since bodies stopped being stripped (above).
 - Commits predating enforcement land under `### Other` in the changelog. This
   is cosmetic and self-limiting — it cannot be tidied by hand (see above), and
   new commits are gated.
@@ -400,7 +416,7 @@ the `[[file]]` entry fought it. hip-cargo has the hook and no such entry.
 **Source:** `tbump.toml`; `cliff.toml`; `.pre-commit-config.yaml`;
 `.github/workflows/publish-container.yml`, `ci.yml`, `publish.yml`;
 `~/software/hip-cargo` at v0.3.0 (reference implementation), and its
-templates at `9e29a01` for the #61 changes.
+templates at `v0.5.0rc2` for the #61 changes.
 
 ## Recurring gotchas
 
@@ -660,10 +676,10 @@ you touch the fixtures.
   `_CANONICAL_DIM_NAMES` guard)
 - `src/meerkat_beams/cache.py` (cache layout, `BAND_GDRIVE_IDS`,
   `ensure_band_bds`, `.partial` atomicity)
-- `pyproject.toml:6-9,22,125-136` (Python support policy, hip-cargo
-  dependency, test-group markers)
+- `pyproject.toml:6-9,25,30-66,136-147` (Python support policy, hip-cargo
+  dependency, `[full]` and test-group markers)
 - `.github/workflows/ci.yml:58-244` (test matrix, `latest`, `zarr2` and `lightweight` jobs)
-- `Dockerfile` (`git` layer removed in `2a15cbb`, transitionally back for #61; D8)
+- `Dockerfile` (`git` layer removed in `2a15cbb`, back since #61 for the katbeam git pin; D8)
 - `tests/test_beam_wizard.py`: `test_subpixel_matches_direct_scipy`,
   `test_prefilter_complex_var_is_complex64_without_warning`,
   `test_out_of_range_xy_returns_zero`,
@@ -779,9 +795,9 @@ data type`), so every BDS string coordinate failed to write: 25 failures and
 2025.8.0. pandas and zarr are both unbounded, so a lower floor lets the
 resolver pick a broken pair. CI's `floors` job runs the suite with xarray
 pinned at the floor and everything else as locked, because the other jobs
-only ever see the locked or the newest xarray. On Python 3.10 the extra keeps
-`xarray>=2025.6`, the last release there; `[full]` is unsupported on 3.10
-(D5) and that pair breaks with pandas 3.
+only ever see the locked or the newest xarray. `[full]` installs nothing on
+Python 3.10 (D5), so it carries no 3.10 xarray line; it used to keep
+`xarray>=2025.6`, the last release there.
 
 xarray has no **ceiling**, even though xarray>=2026.9 cannot drive
 zarr-python 2 (#44). Upstream dropped zarr 2 on purpose: 2026.4 raised
@@ -797,9 +813,13 @@ xarray>=`XARRAY_ZARR2_CAP`, pre-releases included (it compares release
 tuples). The error subclasses `ImportError` so that the hip-cargo-generated
 CLIs fall back to the container under `--backend auto`, whose stack is
 consistent, while `--backend native` re-raises. Since hip-cargo 0.5.0 (#61)
-the wrapper catches `ImportError` only while *importing* core; the core call
-itself runs outside the guard, so an error raised inside the command
-propagates. Every `core/` module therefore also calls
+the wrapper catches `ImportError` only from its pre-flight and from
+*importing* core; the core call itself runs outside the guard, so an error
+raised inside the command propagates. The pre-flight
+(`hip_cargo.utils.runner.preflight`) reads package metadata and raises when a
+`[full]` requirement is missing, but an installed version the specifier
+excludes only warns, and zarr-python 2 with xarray>=2026.9 satisfies every
+specifier anyway, so it cannot catch this pair. Every `core/` module therefore also calls
 `require_zarr_xarray_compat()` at **module scope**: that is what triggers the
 fallback, and the error carries no `name`, so the wrapper's re-raise for
 errors naming `meerkat_beams` does not catch it. A consequence for library
