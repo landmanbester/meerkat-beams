@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-11-30T21:01:34Z
+timestamp: 2026-11-30T21:16:06Z
 ---
 
 # Wiki changelog
@@ -804,3 +804,12 @@ Issue #57, second PR.
   pick the rc. uv allows a named pre-release only for a direct requirement,
   so `uv pip install meerkat-beams==0.4.0rc1` fails without
   `--prerelease=allow`; pip installs it. Stamped `9a49d43`.
+
+## 2026-11-30 — Python 3.14, no `requires-python` cap (verified at `83fbdc0`)
+
+- `design-decisions.md`: D5 retitled "3.11+ full"; the CI bracket is 3.11 and
+  3.14 (arm64 on 3.14); `requires-python` has no upper bound, with why (pip
+  rejected every release on 3.14, blocking `pfb-imaging[full]`; #65). D10's
+  arm64 job name and `publish.yml` Pythons, and D22's numba note, follow.
+  `pyproject.toml` line references re-mapped (several were stale since the
+  pip/uv comment). Stamped `83fbdc0`.
