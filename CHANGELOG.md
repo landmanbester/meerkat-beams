@@ -5,6 +5,109 @@ All notable changes to meerkat-beams are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0rc1] - 2026-11-30
+
+### Added
+
+- Take pointing_centre per call in get_time_variable_beamgain
+- Flip the beam patterns vertically by default (flip_y)
+- Place stored beam maps on a phase-centre grid with beam_on_grid
+- **BREAKING:** Name the pointing and phase centres and map between them
+- Add bds-to-fits command writing eidos-compatible FITS beam cubes
+
+### CI
+
+- Build the container natively per architecture and merge the manifest
+- Run CI on pull requests only and bracket the test matrix
+- Add an arm64 test job and publish a multi-arch container
+- Publish containers on merge to main, tags and manual runs only
+- Bump astral-sh/setup-uv
+- Bump astral-sh/setup-uv
+- Build but do not push the container image for fork PRs
+
+### Changed
+
+- Reduce cabs/__init__.py to a docstring
+- Regenerate cli/ with the hip-cargo 0.5.0 generator
+- Give the parallactic-rotation kernel one owner in BeamWizard
+- Sweep dead code and redundant tests
+- **BREAKING:** Remove the deprecated download-mdv-beams and mdv-to-xradio commands
+
+### Dependencies
+
+- Require hip-cargo>=0.5.0rc2 from PyPI and drop the git pin
+- Move the hip-cargo pin to main after #136 and regenerate cli/
+- Pin hip-cargo to git main for the 0.5.0 templates
+
+### Documentation
+
+- Record hip-cargo 0.5.0rc2 from PyPI and the 3.11+ [full] markers
+- **wiki**: Record flip_y in get_source_coordinates
+- **wiki**: Record the hip-cargo pin move past #136
+- Record the hip-cargo 0.5.0 conformance
+- **wiki**: Record the per-call pointing centre for source gains
+- **wiki**: Record the interim flip_y default ([#62](https://github.com/landmanbester/meerkat-beams/pull/62))
+- Wiki for the Greptile fixes on #60
+- Re-stamp the wiki at the merge of the #58 review fixes
+- Beam_on_grid concurrency contract and the (h/(lambda/D))^2 error rule
+- Beam_on_grid in the wiki (D22, accuracy table) and README
+- Wiki for the Greptile fixes on #58
+- Re-stamp the wiki at the pointing-centre parser fix
+- Phase centre vs pointing centre in the wiki, glossary and README
+- Re-stamp the wiki at the merge of the floor and arm changes
+- Record the xarray 2025.8 floor in D18
+- Record the arm64 job and multi-arch image in D10
+- Note the upsample-order test in the wiki
+- Correct the rotation-kernel wiki section after review
+- Document the rotation kernel in the wiki
+- Update the wiki for the removed commands and the sweep
+- Trim the agent files and add a domain glossary
+- Record the merge-only container publishing and the image-tag rule
+- Record the bds-to-fits PR #46 review fixes in the wiki
+- Record the fork-PR container rule in D10
+- Restamp the wiki at the main merge
+- Record the #44 review fixes in D18 and repair wiki citations
+- Document the xarray<2026.9 requirement for zarr-python 2 and restamp the wiki
+- Record bds-to-fits review fixes and restamp the wiki
+- Wiki for the eidos-compatible FITS output (bds-to-fits)
+
+### Fixed
+
+- Apply flip_y in get_source_coordinates as the renders do
+- Beam_on_grid keeps edge samples, accepts float32 axes and out=beam
+- Keep beam_on_grid safe for concurrent callers under numba's workqueue
+- Refuse mixed-unit pointing centres; label xradio grids with their phase centre
+- Refuse unitless sexagesimal pointing centres and map phase per chunk
+- **deps**: Raise the xarray floor to 2025.8 for pandas 3
+- Declare bds-to-fits prefix as str with implicit file outputs (PR #46)
+- Correct bds-to-fits review findings (PR #46)
+- Make the zarr/xarray guard an ImportError and tighten where it fires
+- Guard zarr-python 2 against xarray>=2026.9 and track the newest xarray in CI
+- Harden bds-to-fits frequency and off-FOV handling
+
+### Miscellaneous
+
+- Render a commit's first line in the template, not via a preprocessor
+- Install the commit-msg hook by default and lock the hook tools
+- Add docs/beam_orientation_diagram.pdf to gitignore
+- Add the beam_on_grid stored-grid accuracy study script
+- Mark breaking commits in the generated changelog
+- Scaffold agent-skills config (issue tracker, triage labels, domain docs)
+- Merge main (#45, zarr-python 2 / xarray 2026.9 guard) into feat/bds-to-fits
+
+### Other
+
+- Mark every [full] requirement python_version >= '3.11'
+- Install the container from uv.lock and let Dependabot track uv
+
+### Testing
+
+- Adopt the hip-cargo 0.5.0rc2 round-trip template
+- Adopt hip-cargo's round-trip and pre-commit template tests
+- Pin the bilinear order of the pixel-stepping upsample
+- Pin the sky-to-beam transform and the parallactic angle
+
+
 ## [0.3.0] - 2026-10-25
 
 ### Added
@@ -180,6 +283,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add parametrized BDS regression tests for mdv_beams_to_bds
 
 
+[0.4.0rc1]: https://github.com/landmanbester/meerkat-beams/compare/v0.3.0...v0.4.0rc1
 [0.3.0]: https://github.com/landmanbester/meerkat-beams/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/landmanbester/meerkat-beams/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/landmanbester/meerkat-beams/compare/v0.0.1...v0.1.0
