@@ -19,51 +19,50 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    # The generated cli/ modules need hip-cargo 0.5.0 (they import Directory/File
-    # from hip_cargo). Until 0.5.0 is on PyPI, [tool.uv.sources] pins git main,
-    # which still calls itself 0.4.0, so the floor cannot say 0.5.0 yet. Raise it
-    # to >=0.5.0 and drop the git source BEFORE any release: a wheel ignores
-    # [tool.uv.sources], so a release would resolve PyPI 0.4.0 and break (#61).
-    "hip-cargo>=0.4.0",
+    # 0.5.0rc2: the generated cli/ modules import Directory/File from hip_cargo
+    # and call its extras pre-flight (hip_cargo.utils.runner.preflight), both
+    # new in 0.5.0. A pre-release floor also lets pip and uv pick the rc.
+    "hip-cargo>=0.5.0rc2",
 ]
 
 [project.optional-dependencies]
 # Full scientific stack
 full = [
+    # Every line carries python_version >= '3.11': 3.10 is lightweight-only, and
+    # packaging has no per-extra requires-python. Marked, a 3.10 [full] install
+    # gets nothing, so hip-cargo's pre-flight sends every command to the
+    # container instead of running natively on a partial stack.
+    # tests/test_extras.py fails on an unmarked line.
     # >=2025.8: the first xarray that can encode pandas 3's default string
     # dtype, which every BDS string coordinate (receptor / Stokes labels) hits
     # (#47); pandas is unbounded, so a lower floor lets the resolver pick a
     # broken pair. It also clears the older zarr constraint: 2024.10-2025.4
     # fail to write under zarr-python 3. CI's `floors` job tests at this floor.
     "xarray>=2025.8; python_version >= '3.11'",
-    # xarray 2025.6 is the last release for Python 3.10, where [full] is
-    # neither tested nor supported (lightweight-only); this keeps the extra
-    # resolvable there. It breaks with pandas 3.
-    "xarray>=2025.6; python_version < '3.11'",
-    "zarr",
-    "numcodecs",
-    "astropy",
-    "numpy",
-    "scipy",
-    "matplotlib",
-    "gdown>=5.0.0",
-    "requests>=2.33.1",
+    "zarr; python_version >= '3.11'",
+    "numcodecs; python_version >= '3.11'",
+    "astropy; python_version >= '3.11'",
+    "numpy; python_version >= '3.11'",
+    "scipy; python_version >= '3.11'",
+    "matplotlib; python_version >= '3.11'",
+    "gdown>=5.0.0; python_version >= '3.11'",
+    "requests>=2.33.1; python_version >= '3.11'",
     # s3:// support for the CLI's parse_upath paths (s3fs). This used to arrive
     # via dask-ms[s3]; dask-ms itself was never imported by the package and was
     # dropped (issue #28).
-    "hip-cargo[s3]",
+    "hip-cargo[s3]; python_version >= '3.11'",
     # Imported directly by katbeam_bds for lazy beam synthesis.
-    "dask",
+    "dask; python_version >= '3.11'",
     # Analytic MeerKAT beams, selected by BeamWizard(beam_model="katbeam").
     # Resolved from PyPI here, unlike the dev/test groups' git pin: a published
     # extra cannot carry a git dependency. Consequence: a [full] install gets
     # katbeam 0.1, which has NO S-band model and a narrower L table (900-1650
     # vs 856-1712 MHz), so S-band katbeam works only in a dev checkout. See
     # docs/wiki/design-decisions.md.
-    "katbeam",
+    "katbeam; python_version >= '3.11'",
     # beam_on_grid's resampling kernel (#57): 7-11x faster than row-blocked
     # numpy at 3840^2-8748^2 and holds no temporaries beyond the output (D22).
-    "numba",
+    "numba; python_version >= '3.11'",
 ]
 
 [project.urls]
@@ -146,8 +145,3 @@ test = [
     # tests/test_compare_katbeam.py would silently skip in CI.
     "katbeam @ git+https://github.com/ska-sa/katbeam@main; python_version >= '3.11'",
 ]
-
-# Transitional (#61): hip-cargo 0.5.0 templates and generator, ahead of the
-# PyPI release. See design-decisions.md D8; remove when 0.5.0 is published.
-[tool.uv.sources]
-hip-cargo = { git = "https://github.com/landmanbester/hip-cargo", rev = "9e29a0106aee9f7f54b5859e61d98b6e09fa46ae" }
