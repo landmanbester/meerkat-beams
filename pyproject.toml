@@ -20,13 +20,10 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-    # 0.5.0rc2: the generated cli/ modules import Directory/File from hip_cargo
+    # 0.5.0: the generated cli/ modules import Directory/File from hip_cargo
     # and call its extras pre-flight (hip_cargo.utils.runner.preflight), both
-    # new in 0.5.0. pip accepts the rc because this specifier names a
-    # pre-release; uv does so only for a direct requirement, so a uv user
-    # installing meerkat-beams needs --prerelease=allow (or to require
-    # hip-cargo>=0.5.0rc2 themselves) until 0.5.0 is on PyPI.
-    "hip-cargo>=0.5.0rc2",
+    # new in 0.5.0.
+    "hip-cargo>=0.5.0",
 ]
 
 [project.optional-dependencies]
