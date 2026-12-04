@@ -79,6 +79,7 @@ commit_parsers = [
     { message = "^ci", group = "CI" },
     { message = "^style", skip = true },
     { message = "^test", group = "Testing" },
+    { message = "^build", group = "Build" },
     { message = "^manually revert", group = "Fixed" },
     { message = "^Merge", skip = true },
     { message = ".*", group = "Other" },
