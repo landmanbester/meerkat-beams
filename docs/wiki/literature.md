@@ -3,7 +3,7 @@ type: reference
 title: External sources — the MdV holography papers and EVLA Memo 219
 description: What de Villiers (2023), de Villiers & Cotton (2022) and EVLA Memo 219 say that bears on this package — the beam-plane axis signs, the Jones index order and Stokes definitions the BDS reproduces, measured beam properties per band (elongation, squint, TE21/TM11 modes, instrumental polarisation, dipole and indexer errors), the reference conditions of the published beams, and the MeerKAT archive's non-IAU receptor labelling, cross-hand-phase ambiguity and S-band reversed H dipole.
 tags: [literature, mdv, holography, polarisation, iau, receptors, stokes, squint, te21, evla-memo-219, conventions]
-timestamp: 2026-12-04T14:47:58Z
+timestamp: 2026-12-04T16:30:00Z
 last_verified_commit: 193dddb
 ---
 
@@ -217,9 +217,13 @@ E-vector pattern turns azimuthal.
 it is spread almost uniformly over 0–360°. Parallel-hand calibration
 reduces them all to the reference antenna's, which must then be solved from
 a polarised source. The solution from `U′` and `V′` alone, `tan φ = −V′/U′`,
-cannot tell **φ from π − φ**. Only the known sign of the calibrator's `U`
-resolves it (AIPS `VHDIF`'s `DOINVERS`). So an unpolarised-only calibration
-leaves exactly the "one receptor negated" row above undetermined.
+cannot tell **φ from φ + π**. Negating both `U′` and `V′` leaves the ratio
+unchanged (Eqs 48–49). The memo's text says "φ, or π − φ", but that does
+not solve the same equation, since `tan(π − φ) = −tan φ`. Only the known
+sign of the calibrator's `U` resolves it (AIPS `VHDIF`'s `DOINVERS`,
+"|φ| < 90" against "|φ| > 90"). So a cross-hand phase solved without that
+sign leaves exactly the "one receptor negated" row above undetermined: a π
+shift negates both cross-hands.
 
 **Band specifics** (§5):
 

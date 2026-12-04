@@ -3,7 +3,7 @@ type: Subsystem Notes
 title: Beam orientation and (Y, X) map-order conventions
 description: The settled (Y, X) rotation-averaged map order, parallactic-angle rotation averaging, the still-provisional beam-orientation convention with its open M1 validation, what the MdV papers and EVLA Memo 219 settle about it (the dVC22 axis signs, receptor 0 = H and the non-IAU frame, the cross-pol-sign symmetry argument behind cgchoza's issue #9 result, the data-frame checklist), and the katbeam comparison probe that corroborates the BDS transpose but not the sign flips.
 tags: [beam, orientation, conventions, rotation, parallactic, yx-order, katbeam, iau, receptors, cross-pol]
-timestamp: 2026-12-04T15:40:00Z
+timestamp: 2026-12-04T16:30:00Z
 last_verified_commit: 193dddb
 ---
 
@@ -278,7 +278,7 @@ leakage is real but could not discriminate between the models.
    applied to the holography, but its sign convention is not recorded. M219
    shows why that sign is fragile:
    - an xy-phase solved without a polarised source of known `U` cannot tell
-     φ from π − φ;
+     φ from φ + π;
    - every S-band H dipole is effectively reverse-wired.
 
    Only MdV can answer 4 and 5 directly.
@@ -364,8 +364,9 @@ result, establish all of the following:
   (`scripts/test_beam_orientation.py`) reads `CORRECTED_DATA` and rotates
   only where the source samples the beam, so **it assumes feed-frame,
   non-derotated data**.
-- **Cross-hand-phase branch.** Calibrating only on unpolarised sources
-  leaves φ versus π − φ open. On the data side that is `F` again. Expect H
+- **Cross-hand-phase branch.** A cross-hand phase solved without the known
+  sign of a polarised calibrator's `U` leaves φ versus φ + π open. On the
+  data side that is `F` again: a π shift negates both cross-hands. Expect H
   reverse-wired at S band.
 - **The mean-beam floor.** dV23 Table 3 puts the median error in
   instrumental polarisation at about 0.9% at 1500 MHz for the array-average

@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-04T15:40:00Z
+timestamp: 2026-12-04T16:30:00Z
 ---
 
 # Wiki changelog
@@ -863,3 +863,12 @@ Docs only; no code changed.
   paragraph now states that `D` and `F` are distinct and equal only up to a
   90° offset of the polarisation rotation (identity checked numerically).
   Keeps `193dddb`.
+
+## 2026-12-04 — cross-hand-phase ambiguity is φ vs φ + π (verified at `193dddb`)
+
+- `literature.md`, `beam-orientation.md`: EVLA Memo 219's `tan φ = −V′/U′`
+  cannot tell φ from **φ + π**, not "π − φ" as the memo's text says. Both
+  `U′` and `V′` change sign together, and `tan(π − φ) = −tan φ`. The
+  "unpolarised-only" wording is replaced: the ambiguity is about solving
+  without the polarised calibrator's known `U` sign. Raised by Greptile on
+  #71. Stamps unchanged.
