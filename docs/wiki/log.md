@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-04T14:23:21Z
+timestamp: 2026-12-04T14:47:58Z
 ---
 
 # Wiki changelog
@@ -829,3 +829,26 @@ Issue #57, second PR.
 - `design-decisions.md`: D10 — `cliff.toml` maps `build:` to `### Build`
   (it had no parser, so build commits landed under `### Other`), and every
   allowed commit type needs a parser. Stamped `92b55b9`.
+
+## 2026-12-04 — MdV papers and EVLA Memo 219 folded in (verified at `193dddb`)
+
+Docs only; no code changed.
+
+- New `literature.md`: digest of de Villiers 2023 (arXiv:2301.06752), de
+  Villiers & Cotton 2022 (AJ 163, 135) and EVLA Memo 219. Stamped `193dddb`,
+  the last commit changing the code it checks against (`utils.py`).
+- `beam-orientation.md`: new section "What the literature settles". It
+  answers cgchoza's three questions on issue #9. The unflipped mapping is
+  dVC22 Eqs 1–2. Receptor 0 is H, in a non-IAU frame. The npz `m` order and
+  the H/V unit-vector signs are recorded nowhere. Cross-pol negation equals
+  `diag(1,1,−1,−1)` Mueller conjugation, and the vertical-plane symmetry
+  explains why the mirrors mimic it below the TE21 cutoff. There is a
+  tension with the Stokes-I `flip_y` evidence, a data-frame checklist from
+  M219, and next tests. Three new knobs are added to the M1 list. Keeps
+  `193dddb`.
+- `data-model.md`: the npz `E_pq` index order, and a polarisation-frame note
+  on the BDS (`XX` = `H⊗H`, Q positive for H, the IAU conversion). Keeps
+  `18c32fa`: the only covered-code change since is `utils.py` BeamWizard
+  code, which this page does not describe.
+- `index.md`: new `literature.md` row and a widened beam-orientation row.
+  Re-stamped `193dddb`, the latest code commit its rows route to.
