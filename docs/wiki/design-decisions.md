@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-11-30T21:16:06Z
-last_verified_commit: 83fbdc0
+timestamp: 2026-12-04T14:23:21Z
+last_verified_commit: 92b55b9
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -164,7 +164,7 @@ change intended to work on 3.10 should be smoke-tested against the base
 install, not the full test suite. A new `[full]` requirement needs
 `; python_version >= '3.11'`, joined with `and` to any marker it already has.
 
-**Source:** `pyproject.toml:6-9,34-70`; `tests/test_extras.py`;
+**Source:** `pyproject.toml:6-9,31-67`; `tests/test_extras.py`;
 `.github/workflows/ci.yml` (the `test` matrix and the `lightweight` job);
 CLAUDE.md ("Conventions" section).
 
@@ -252,7 +252,7 @@ because recent cli↔cab fixes (list-default round-tripping, `image:`
 persistence) were not yet in a tagged release. A git dependency blocks a
 clean PyPI publish and is why the Dockerfile installed `git` at all.
 
-**Decision:** Resolved from PyPI rather than git (`pyproject.toml:29`,
+**Decision:** Resolved from PyPI rather than git (`pyproject.toml:26`,
 commit `3bb9b3d`); `uv.lock` confirms the resolved source is
 `{ registry = "https://pypi.org/simple" }`, not a git ref. The transitional
 git-main pin is gone from `pyproject.toml`. The floor has since moved to
@@ -261,15 +261,14 @@ git-main pin is gone from `pyproject.toml`. The floor has since moved to
 emits the unquoted form, so the cab had to be regenerated to keep
 `test_roundtrip.py` green. What D8 settles is the *source* (PyPI, not git);
 the floor itself is expected to keep moving. It is now
-**`hip-cargo>=0.5.0rc2`** (#61): the generated `cli/*.py` imports
+**`hip-cargo>=0.5.0`** (#61): the generated `cli/*.py` imports
 `Directory`/`File` from `hip_cargo` and calls `hip_cargo.utils.runner.preflight`,
-neither of which 0.4.0 has. pip accepts the rc because the specifier names a
-pre-release. uv applies that rule only to *direct* requirements: this repo's
-own lock resolves it, but `uv pip install meerkat-beams==0.4.0rc1` fails
-(`pre-releases weren't enabled`) unless the user passes `--prerelease=allow`
-or requires `hip-cargo>=0.5.0rc2` alongside. Checked against PyPI right after
-the 0.4.0rc1 release. Raise the floor to `>=0.5.0` once that is on PyPI, which
-removes the problem.
+neither of which 0.4.0 has. The 0.4.0rc1 and 0.4.0rc2 releases had the floor
+at `>=0.5.0rc2`. pip accepted that rc because the specifier names a
+pre-release, but uv applies the rule only to *direct* requirements, so
+`uv pip install meerkat-beams==0.4.0rc1` failed (`pre-releases weren't
+enabled`) without `--prerelease=allow`. A final-release floor has no such
+problem; do not put a pre-release floor in a final release.
 
 **Transitional exception (#61, closed).** While conforming to hip-cargo 0.5.0
 ahead of any 0.5.0 on PyPI, `[tool.uv.sources]` pinned hip-cargo to a
@@ -295,7 +294,7 @@ model included), unlike a `pip install meerkat-beams[full]`. Drop the `git`
 layer once no export line is `git+` (`uv export --no-dev --extra full | grep
 git+`), i.e. when katbeam publishes the S-band model and the D11 pin goes.
 
-**Source:** `pyproject.toml:29`; commits `3bb9b3d` ("build: depend on
+**Source:** `pyproject.toml:26`; commits `3bb9b3d` ("build: depend on
 hip-cargo>=0.3.0") and `4b07822` ("build: upgrade hip-cargo >= 0.4.0");
 `uv.lock` (`hip-cargo` package entry, `source =
 { registry = ... }`); issue #16 ("M2: Re-pin from hip-cargo git main to
@@ -410,9 +409,15 @@ the `[[file]]` entry fought it. hip-cargo has the hook and no such entry.
   This repo used to strip bodies with a `(?s)\r?\n.*` preprocessor instead;
   hip-cargo 0.5.0's template moved the cut into the template so that the body
   reaches git-cliff's parser, and `cliff.toml` now matches it (#61; the
-  rendered changelog was byte-identical before and after). One preprocessor
-  remains, `(?m) \(#[0-9]+\)$` → `""`, which drops GitHub's trailing squash
-  suffix that the body template already renders as a linked reference.
+  rendered changelog was byte-identical before and after).
+- **A trailing `(#N)` is dropped only when N is the commit's own PR.** The
+  body template strips `" (#" ~ commit.remote.pr_number ~ ")"` from the
+  subject, since it already renders that PR as a link; `commit_preprocessors`
+  is empty (hip-cargo 0.5.0's template). The preprocessor it replaced,
+  `(?m) \(#[0-9]+\)$` → `""`, also ate issue references at the end of a
+  subject. This repo merges with merge commits, so a subject's `(#N)` is an
+  issue the author cited; the switch restored two of them (#39, #61) and
+  changed nothing else in the rendered changelog.
 - **Breaking changes are marked from the subject's `!`** (`refactor!: ...`)
   **or a `BREAKING CHANGE:` footer**; the `!` form was added for 0.4.0 (D21).
   The body template prefixes such a commit with `**BREAKING:**`, and
@@ -421,6 +426,11 @@ the `[[file]]` entry fought it. hip-cargo has the hook and no such entry.
 - Commits predating enforcement land under `### Other` in the changelog. This
   is cosmetic and self-limiting — it cannot be tidied by hand (see above), and
   new commits are gated.
+- **Every allowed commit type needs a parser in `cliff.toml`,** or its commits
+  fall through to the `.*` catch-all and land under `### Other` too. `build:`
+  had none until 0.4.0 (hip-cargo's template lacks one as well); it now maps
+  to `### Build`. Adding a type to `conventional-pre-commit`'s list in
+  `.pre-commit-config.yaml` means adding its parser in the same change.
 - git-cliff is invoked via `uvx`, not declared as a dependency — cutting a
   release on a cold machine needs network access.
 - This landed the machinery only. The first releases cut with it were
@@ -429,7 +439,7 @@ the `[[file]]` entry fought it. hip-cargo has the hook and no such entry.
 **Source:** `tbump.toml`; `cliff.toml`; `.pre-commit-config.yaml`;
 `.github/workflows/publish-container.yml`, `ci.yml`, `publish.yml`;
 `~/software/hip-cargo` at v0.3.0 (reference implementation), and its
-templates at `v0.5.0rc2` for the #61 changes.
+templates at `v0.5.0` for the #61 changes.
 
 ## Recurring gotchas
 
@@ -689,7 +699,7 @@ you touch the fixtures.
   `_CANONICAL_DIM_NAMES` guard)
 - `src/meerkat_beams/cache.py` (cache layout, `BAND_GDRIVE_IDS`,
   `ensure_band_bds`, `.partial` atomicity)
-- `pyproject.toml:6-9,29,34-70,140-151` (Python support policy, hip-cargo
+- `pyproject.toml:6-9,26,31-67,137-148` (Python support policy, hip-cargo
   dependency, `[full]` and test-group markers)
 - `.github/workflows/ci.yml:58-244` (test matrix, `latest`, `zarr2` and `lightweight` jobs)
 - `Dockerfile` (`git` layer removed in `2a15cbb`, back since #61 for the katbeam git pin; D8)

@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-11-30T21:16:06Z
+timestamp: 2026-12-04T14:23:21Z
 ---
 
 # Wiki changelog
@@ -813,3 +813,19 @@ Issue #57, second PR.
   arm64 job name and `publish.yml` Pythons, and D22's numba note, follow.
   `pyproject.toml` line references re-mapped (several were stale since the
   pip/uv comment). Stamped `83fbdc0`.
+
+## 2026-12-03 — hip-cargo 0.5.0 final (verified at `19adc18`)
+
+- `design-decisions.md`: D8 — the floor is `hip-cargo>=0.5.0`; the uv
+  pre-release caveat is now history (it applied to 0.4.0rc1/rc2), with a
+  rule not to ship a final on a pre-release floor. D10's changelog notes:
+  `commit_preprocessors` is empty and the body template drops a trailing
+  `(#N)` only for the commit's own PR (hip-cargo 0.5.0 template), which
+  restored the issue references in two subjects. Template source moved to
+  `v0.5.0`; `pyproject.toml` line references re-mapped. Stamped `19adc18`.
+
+## 2026-12-04 — `build:` commits get a changelog group (verified at `92b55b9`)
+
+- `design-decisions.md`: D10 — `cliff.toml` maps `build:` to `### Build`
+  (it had no parser, so build commits landed under `### Other`), and every
+  allowed commit type needs a parser. Stamped `92b55b9`.
