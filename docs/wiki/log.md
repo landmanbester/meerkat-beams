@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-04T14:47:58Z
+timestamp: 2026-12-04T15:40:00Z
 ---
 
 # Wiki changelog
@@ -852,3 +852,14 @@ Docs only; no code changed.
   code, which this page does not describe.
 - `index.md`: new `literature.md` row and a widened beam-orientation row.
   Re-stamped `193dddb`, the latest code commit its rows route to.
+
+## 2026-12-04 — PrepKAT `feed_flip` in the data-frame checklist (verified at `193dddb`)
+
+- `beam-orientation.md`: the receptor-labelling check now covers PrepKAT's
+  `feed_flip`. It is `A V Aᴴ` with `A` the unit anti-diagonal, i.e. the
+  pure `H ⇄ V` swap (`D` on Stokes). The entry covers its
+  `PREPKAT_FEED_FLIP` column keyword, the columns it leaves unflipped by
+  default, and the zeroed `RECEPTOR_ANGLE`. The swap-versus-handedness
+  paragraph now states that `D` and `F` are distinct and equal only up to a
+  90° offset of the polarisation rotation (identity checked numerically).
+  Keeps `193dddb`.

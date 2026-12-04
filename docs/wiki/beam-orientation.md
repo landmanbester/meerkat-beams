@@ -3,7 +3,7 @@ type: Subsystem Notes
 title: Beam orientation and (Y, X) map-order conventions
 description: The settled (Y, X) rotation-averaged map order, parallactic-angle rotation averaging, the still-provisional beam-orientation convention with its open M1 validation, what the MdV papers and EVLA Memo 219 settle about it (the dVC22 axis signs, receptor 0 = H and the non-IAU frame, the cross-pol-sign symmetry argument behind cgchoza's issue #9 result, the data-frame checklist), and the katbeam comparison probe that corroborates the BDS transpose but not the sign flips.
 tags: [beam, orientation, conventions, rotation, parallactic, yx-order, katbeam, iau, receptors, cross-pol]
-timestamp: 2026-12-04T14:47:58Z
+timestamp: 2026-12-04T15:40:00Z
 last_verified_commit: 193dddb
 ---
 
@@ -295,9 +295,16 @@ Two identities, both checked numerically against `jones_to_mueller` and
   `e^{iδ}` and `E_VH` by `e^{−iδ}`.
 - Swapping the receptors, `J → X J X` with `X = [[0, 1], [1, 0]]`, is
   `M → D M D` with `D = diag(1, −1, 1, −1)`. `D·F = diag(1, −1, −1, 1)` is a
-  90° rotation of the polarisation frame alone. A swap and a handedness flip
-  therefore differ only by that 90° offset, and a sweep covers both only if
-  its "90° offset" rotates the polarisation frame without the pattern.
+  feed rotation of 90° (Q and U both negated), applied to the polarisation
+  frame alone. So a swap and a handedness flip are **not** the same
+  operation. They differ by exactly that 90°: with `R(ψ)` the Stokes
+  rotation for a feed at parallactic angle ψ (Q/U turned by 2ψ),
+  `R(ψ) D M D R(ψ)ᵀ = R(ψ + 90°) F M F R(ψ + 90°)ᵀ`, while
+  `R(ψ) F M F R(ψ)ᵀ` is different. Both identities were checked
+  numerically. A sweep that pairs `F` with 0° and 90° offsets of the
+  polarisation rotation therefore contains the swap. Which offset won tells
+  you whether a result is a genuine sign flip or just the `H ⇄ V`
+  relabelling.
 
 A dish symmetric about its vertical plane satisfies
 `J(−l, m) = P J(l, m) P`: the mirror reverses the H component and leaves V
@@ -332,6 +339,25 @@ result, establish all of the following:
   been relabelled to IAU (`X = V`), swap the beam to match (`X J X`, or
   `D M D` in Stokes). Look at the `FEED` table (`POLARIZATION_TYPE`,
   `RECEPTOR_ANGLE`) and the pipeline's documentation; do not assume.
+  - **PrepKAT `feed_flip`** (`JSKenyon/PrepKAT`,
+    `prepkat/feed_flip/__init__.py`) is one such relabelling. Per row it
+    rewrites `(XX, XY, YX, YY)` as `(YY, YX, XY, XX)`, which is `A V Aᴴ`
+    with `A = [[0, 1], [1, 0]]`, the same as `A J_p` and `A J_q` for both
+    antennas. So it is the pure receptor swap: data Stokes go through `D`
+    (Q and V negated, U unchanged), and the BDS needs `D M D` to match.
+    It has no sign change, so at S band the reversed H dipole is still
+    there for cross-hand calibration to absorb. It does not relabel
+    `CORR_TYPE`, so the column labelled `XX` then holds `VV`.
+  - It marks each flipped column with the keyword `PREPKAT_FEED_FLIP`.
+    Check for it: `pt.table(ms).getcolkeywords("DATA")`. Only `DATA`,
+    `WEIGHT_SPECTRUM` and `FLAG` are flipped by default.
+    `CORRECTED_DATA`, `MODEL_DATA`, `WEIGHT` and `SIGMA*` keep the old
+    order unless passed with `--column`. Check the keyword on the column
+    the test actually reads (M1 reads `CORRECTED_DATA`).
+  - It also sets every `FEED::RECEPTOR_ANGLE` to 0 and keeps no copy of
+    the previous values. Any parallactic correction applied afterwards
+    (which adds the receptor angle) therefore uses a zero receptor angle,
+    whatever the export wrote.
 - **Parallactic correction.** If the data were derotated (CASA
   `parang=True`, polkat; cgchoza's case), rotate the beam's polarisation
   axes into the sky frame too, not only its sampling position. The M1 script
