@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-03T16:01:07Z
+timestamp: 2026-12-04T14:23:21Z
 ---
 
 # Wiki changelog
@@ -823,3 +823,9 @@ Issue #57, second PR.
   `(#N)` only for the commit's own PR (hip-cargo 0.5.0 template), which
   restored the issue references in two subjects. Template source moved to
   `v0.5.0`; `pyproject.toml` line references re-mapped. Stamped `19adc18`.
+
+## 2026-12-04 — `build:` commits get a changelog group (verified at `92b55b9`)
+
+- `design-decisions.md`: D10 — `cliff.toml` maps `build:` to `### Build`
+  (it had no parser, so build commits landed under `### Other`), and every
+  allowed commit type needs a parser. Stamped `92b55b9`.

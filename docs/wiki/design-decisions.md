@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-12-03T16:01:07Z
-last_verified_commit: 19adc18
+timestamp: 2026-12-04T14:23:21Z
+last_verified_commit: 92b55b9
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -426,6 +426,11 @@ the `[[file]]` entry fought it. hip-cargo has the hook and no such entry.
 - Commits predating enforcement land under `### Other` in the changelog. This
   is cosmetic and self-limiting — it cannot be tidied by hand (see above), and
   new commits are gated.
+- **Every allowed commit type needs a parser in `cliff.toml`,** or its commits
+  fall through to the `.*` catch-all and land under `### Other` too. `build:`
+  had none until 0.4.0 (hip-cargo's template lacks one as well); it now maps
+  to `### Build`. Adding a type to `conventional-pre-commit`'s list in
+  `.pre-commit-config.yaml` means adding its parser in the same change.
 - git-cliff is invoked via `uvx`, not declared as a dependency — cutting a
   release on a cold machine needs network access.
 - This landed the machinery only. The first releases cut with it were
