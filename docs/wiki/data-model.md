@@ -3,7 +3,7 @@ type: reference
 title: Data model — MdV npz, BDS zarr, xradio zarr, eidos FITS
 description: The beam formats and their conversions — MdV .npz structure, the BDS zarr schema (jones/njones/stokes/nstokes/mueller/nmueller, fits_header, scalar attrs), the MM/MPM/MPMP baseline-group datasets, the xradio primary-beam schema, and the eidos-compatible FITS output.
 tags: [mdv, bds, xradio, fits, eidos, zarr, schema, data-model, katbeam, meerkat+, mke, baseline-groups, mueller]
-timestamp: 2026-11-19T15:14:26Z
+timestamp: 2026-12-04T14:47:58Z
 last_verified_commit: 18c32fa
 ---
 
@@ -26,7 +26,11 @@ Raw voltage beams from the SARAO archive
 - `freq_MHz` — frequency axis in MHz (converted to Hz on load: `* 1e6`).
 - `margin_deg` — spatial axis in degrees (same grid for x and y).
 - `pols` — `HH`/`HV`/`VH`/`VV`, ordered so `beam.reshape([2, 2, ...])` gives
-  the Jones matrix `[[HH, HV], [VH, VV]]`.
+  the Jones matrix `[[HH, HV], [VH, VV]]`. In `E_pq` the first letter is the
+  receptor (dipole) and the second the incident field ("HV (horizontal
+  dipole response to vertical polarized wavefront)", MdV's orientation
+  diagram; de Villiers & Cotton 2022 §2.4), so row = receptor, column =
+  field, and **receptor 0 is H**. See `literature.md`.
 - `antnames` — antenna index `-1` is `array_average`.
 
 ### Two input branches in `mdv_beams_to_bds`, different antenna handling
@@ -73,7 +77,19 @@ Produced by `mdv-beams-to-bds`. Holds **six** data variables
 | `nmueller` | `complex64` | `stokes_i, stokes_j, FREQ, Y, X` | normalised |
 
 `receptor_{i,j}` coordinates are `[0, 1]`; `stokes_{i,j}` coordinates are
-`["I", "Q", "U", "V"]`. Beam-cube dim order (dropping the matrix indices)
+`["I", "Q", "U", "V"]`.
+
+**Polarisation frame.** Receptor 0 is H and receptor 1 is V, so `XX` in
+the coherency order `(XX, XY, YX, YY)` is `H⊗H`. This is MeerKAT's native
+labelling (the archive exports `HH` as `XX`, EVLA Memo 219 §4.2), **not**
+the IAU one, in which `X` is the vertical receptor. The `stokes`/`nstokes`
+`I` column reproduces de Villiers (2023) Eqs 4–7, with `Q = (XX − YY)/2`
+positive for H. In the feed frame at zero parallactic angle, the BDS's `Q`
+and `V` are therefore minus their IAU values and `U` is unchanged. Data in
+the IAU frame need the beam swapped first: `X J X`, or `D M D` with
+`D = diag(1, −1, 1, −1)` in Stokes. The same holds for the FITS output
+below: its `XX=-5` correlation codes and Stokes codes label this native
+frame. Why it matters for orientation work: `beam-orientation.md`. Beam-cube dim order (dropping the matrix indices)
 is `(FREQ, Y, X)`, i.e. the full variable is `(i, j, FREQ, Y, X)`.
 
 `mueller`/`nmueller` are the coherency Mueller matrix
