@@ -105,7 +105,7 @@ uv run pytest                                   # online: L-band cache warm-up a
 bash scripts/genfuncs.sh                        # regenerate cli/*.py from cabs/*.yml
 ```
 
-`CLAUDE.md` and the wiki under `docs/wiki/` hold the full architecture, conventions and test layout.
+`AGENTS.md` and the wiki under `docs/wiki/` hold the full architecture, conventions and test layout.
 
 ### CLI and cab generation
 

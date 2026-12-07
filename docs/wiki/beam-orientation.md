@@ -394,7 +394,7 @@ independently of any beam flip.
 - issue #9 — diagnose why the recovered offset-field spectra aren't flat
 - issue #10 — run the `flip_x`/`flip_y`/`swap_xy` controls for all offset
   fields (Offset3/Offset4 still outstanding)
-- issue #11 — document the verified convention (CLAUDE.md + code comments,
+- issue #11 — document the verified convention (AGENTS.md + code comments,
   replacing the "confused about angles" note) once resolved
 - issue #12 — add an `integration`/`slow` regression test pinning the
   verified convention so it can't silently regress
@@ -536,7 +536,7 @@ conclusion* they're meant to produce is still open.
   `cache.cache_root()/test_ms/<MS_BASENAME>/`
   (`MS_BASENAME = "pks1934_offset.ms"`, `download.py:25-40`) — same
   unlocked, single-process download posture as the per-band BDS cache (see
-  `docs/wiki/beamwizard.md` / `CLAUDE.md` cache section).
+  `docs/wiki/beamwizard.md` / `AGENTS.md` cache section).
 - **Single source of truth for calibrator facts** (`tests/conftest.py`):
   `test_ms_gdrive_id` (line 20), the calibrator `ra`/`dec` strings (lines
   23-24), and the `CALIBRATOR_SPECTRUM` polynomial coefficients for PKS
