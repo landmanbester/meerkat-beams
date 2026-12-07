@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-04T14:23:21Z
+timestamp: 2026-12-04T16:30:00Z
 ---
 
 # Wiki changelog
@@ -829,3 +829,46 @@ Issue #57, second PR.
 - `design-decisions.md`: D10 — `cliff.toml` maps `build:` to `### Build`
   (it had no parser, so build commits landed under `### Other`), and every
   allowed commit type needs a parser. Stamped `92b55b9`.
+
+## 2026-12-04 — MdV papers and EVLA Memo 219 folded in (verified at `193dddb`)
+
+Docs only; no code changed.
+
+- New `literature.md`: digest of de Villiers 2023 (arXiv:2301.06752), de
+  Villiers & Cotton 2022 (AJ 163, 135) and EVLA Memo 219. Stamped `193dddb`,
+  the last commit changing the code it checks against (`utils.py`).
+- `beam-orientation.md`: new section "What the literature settles". It
+  answers cgchoza's three questions on issue #9. The unflipped mapping is
+  dVC22 Eqs 1–2. Receptor 0 is H, in a non-IAU frame. The npz `m` order and
+  the H/V unit-vector signs are recorded nowhere. Cross-pol negation equals
+  `diag(1,1,−1,−1)` Mueller conjugation, and the vertical-plane symmetry
+  explains why the mirrors mimic it below the TE21 cutoff. There is a
+  tension with the Stokes-I `flip_y` evidence, a data-frame checklist from
+  M219, and next tests. Three new knobs are added to the M1 list. Keeps
+  `193dddb`.
+- `data-model.md`: the npz `E_pq` index order, and a polarisation-frame note
+  on the BDS (`XX` = `H⊗H`, Q positive for H, the IAU conversion). Keeps
+  `18c32fa`: the only covered-code change since is `utils.py` BeamWizard
+  code, which this page does not describe.
+- `index.md`: new `literature.md` row and a widened beam-orientation row.
+  Re-stamped `193dddb`, the latest code commit its rows route to.
+
+## 2026-12-04 — PrepKAT `feed_flip` in the data-frame checklist (verified at `193dddb`)
+
+- `beam-orientation.md`: the receptor-labelling check now covers PrepKAT's
+  `feed_flip`. It is `A V Aᴴ` with `A` the unit anti-diagonal, i.e. the
+  pure `H ⇄ V` swap (`D` on Stokes). The entry covers its
+  `PREPKAT_FEED_FLIP` column keyword, the columns it leaves unflipped by
+  default, and the zeroed `RECEPTOR_ANGLE`. The swap-versus-handedness
+  paragraph now states that `D` and `F` are distinct and equal only up to a
+  90° offset of the polarisation rotation (identity checked numerically).
+  Keeps `193dddb`.
+
+## 2026-12-04 — cross-hand-phase ambiguity is φ vs φ + π (verified at `193dddb`)
+
+- `literature.md`, `beam-orientation.md`: EVLA Memo 219's `tan φ = −V′/U′`
+  cannot tell φ from **φ + π**, not "π − φ" as the memo's text says. Both
+  `U′` and `V′` change sign together, and `tan(π − φ) = −tan φ`. The
+  "unpolarised-only" wording is replaced: the ambiguity is about solving
+  without the polarised calibrator's known `U` sign. Raised by Greptile on
+  #71. Stamps unchanged.

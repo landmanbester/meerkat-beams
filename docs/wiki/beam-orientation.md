@@ -1,9 +1,9 @@
 ---
 type: Subsystem Notes
 title: Beam orientation and (Y, X) map-order conventions
-description: The settled (Y, X) rotation-averaged map order, parallactic-angle rotation averaging, the still-provisional beam-orientation convention with its open M1 validation, and the katbeam comparison probe that corroborates the BDS transpose but not the sign flips.
-tags: [beam, orientation, conventions, rotation, parallactic, yx-order, katbeam]
-timestamp: 2026-11-29T18:00:00Z
+description: The settled (Y, X) rotation-averaged map order, parallactic-angle rotation averaging, the still-provisional beam-orientation convention with its open M1 validation, what the MdV papers and EVLA Memo 219 settle about it (the dVC22 axis signs, receptor 0 = H and the non-IAU frame, the cross-pol-sign symmetry argument behind cgchoza's issue #9 result, the data-frame checklist), and the katbeam comparison probe that corroborates the BDS transpose but not the sign flips.
+tags: [beam, orientation, conventions, rotation, parallactic, yx-order, katbeam, iau, receptors, cross-pol]
+timestamp: 2026-12-04T16:30:00Z
 last_verified_commit: 193dddb
 ---
 
@@ -205,7 +205,190 @@ phase-rotation exponent sign, w-term sign — `scripts/beam_orientation/phase_ro
 docstring records the sign convention currently being validated (a `+2πi`
 exponent, `w·(Δn − 1)` w-term) and flags both signs as candidate flips if
 the parallactic-angle controls above don't isolate the issue — `T` vs
-`T*`, and a possible BDS Y-axis flip.
+`T*`, and a possible BDS Y-axis flip. The literature review below adds three
+more, none of them in `PERTURBATIONS` yet: the **cross-pol sign** (negating
+`jones[0, 1]` and `jones[1, 0]`, which equals cgchoza's handedness flip), the
+**receptor swap** `H ⇄ V` (the IAU relabelling), and the **frame of the
+data** (labelling, parallactic correction, cross-hand-phase branch).
+
+## What the literature settles, and what it does not (December 2026)
+
+Evidence: [literature.md](literature.md) (de Villiers 2023 "dV23",
+de Villiers & Cotton 2022 "dVC22", EVLA Memo 219 "M219"). Prompted by
+cgchoza's report on issue #9 (2026-12-03), summarised first because the
+analysis below explains it.
+
+**cgchoza's result.** cgchoza corrected four overlapping Galactic Centre
+L-band pointings in full Stokes. They were calibrated with polkat, so
+parallactic angle was corrected and the polarisation angle set. cgchoza
+rotated `nstokes` into the sky frame per time and inverted it per pixel.
+The only change that improved every test was flipping the polarisation
+frame's handedness: conjugating the Stokes Mueller by
+`F = diag(1, 1, −1, −1)` before the sky rotation, with the pattern
+**unflipped**, as 0.1.0 placed it. That cut the 1.44 GHz overlap bias from
+1.46%/1.93% (Q/U, I-only beam) to 0.26%/0.40%. Pattern mirrors without `F`
+did worse:
+
+- `flip_y` matched `F` from 0.91 to 1.34 GHz but failed at 1.44 and
+  1.55 GHz, doing worse there than an I-only correction.
+- `flip_x` matched at 0.91 GHz and failed at 1.44 GHz.
+- `swap_xy` matched everywhere, but it is ruled out: Stokes I is elongated
+  2–8% along the stored `Y` axis (within 5°), as the papers say it is
+  vertically.
+
+A polarised pulsar (B1742−30) followed in time showed the time-variable
+leakage is real but could not discriminate between the models.
+
+### Settled
+
+1. **The unflipped sky→beam mapping is dVC22's.** `get_source_coordinates`
+   takes the position angle in the `AltAz` frame. astropy measures that
+   from the frame's pole (the zenith) toward increasing longitude
+   (azimuth), so `sin → x` points to higher azimuth and `cos → y` points
+   up. "0 is up and +90 is right" is exactly dVC22 Eqs 1–2: `+l` = target
+   at higher azimuth, `+m` = target above. With `flip_y = False` the code
+   samples the BDS as if its arrays hold `l` and `m` ascending, which is
+   what the BDS `X`/`Y` coordinates say. `flip_y = True` is right only if
+   MdV stored `m` descending.
+2. **Receptor 0 is H, and Q is positive for H.** dVC22 and the diagram
+   ("HV (horizontal dipole response to vertical polarized wavefront)") give
+   `E_pq` with `p` = receptor and `q` = field, which is the BDS's
+   `[[HH, HV], [VH, VV]]`. dV23 Eqs 4–7 are reproduced exactly by the BDS
+   conversion, checked numerically. So the BDS is in MeerKAT's native frame
+   (`X = H`), **not the IAU frame** (`X = V`, M219 §3). In the feed frame at
+   zero parallactic angle, BDS `Q` and `V` are minus their IAU values and
+   `U` is unchanged.
+3. **The axes are not transposed.** Both papers put the elongation along
+   the vertical. The katbeam probe and cgchoza's ellipticity check both
+   find it on stored `Y`.
+
+### Not settled by any source
+
+4. **Whether the npz stores `m` ascending** (cgchoza's question 2). The
+   diagram's inset shows "Downward side of beam" at the *top* and says
+   "flip patterns vertically". That is exactly how an `m`-ascending array
+   looks when drawn with matplotlib's default `imshow(origin="upper")`, with
+   row 0 (most negative `m`) on top. The diagram is therefore consistent
+   with the *array* being upside down and equally with only the *figure*
+   being so. The papers give no array layout.
+5. **Which way the H and V unit vectors point** (cgchoza's question 1). No
+   source states their direction or their handedness with the propagation
+   direction. MdV's L-band release is named
+   `..._aa_xyphase_corrected_...`, so a cross-hand (xy) phase correction was
+   applied to the holography, but its sign convention is not recorded. M219
+   shows why that sign is fragile:
+   - an xy-phase solved without a polarised source of known `U` cannot tell
+     φ from φ + π;
+   - every S-band H dipole is effectively reverse-wired.
+
+   Only MdV can answer 4 and 5 directly.
+
+### Why cgchoza's fix and the mirrors look alike: a symmetry argument
+
+Two identities, both checked numerically against `jones_to_mueller` and
+`mueller_to_stokes`:
+
+- Negating both cross-pol beams, `J → P J P` with `P = diag(1, −1)`, is
+  exactly `M → F M F` in the Stokes basis. So cgchoza's handedness flip is a
+  **cross-pol sign flip**. That is also what a 180° error in the
+  holography's xy-phase correction would do: it multiplies `E_HV` by
+  `e^{iδ}` and `E_VH` by `e^{−iδ}`.
+- Swapping the receptors, `J → X J X` with `X = [[0, 1], [1, 0]]`, is
+  `M → D M D` with `D = diag(1, −1, 1, −1)`. `D·F = diag(1, −1, −1, 1)` is a
+  feed rotation of 90° (Q and U both negated), applied to the polarisation
+  frame alone. So a swap and a handedness flip are **not** the same
+  operation. They differ by exactly that 90°: with `R(ψ)` the Stokes
+  rotation for a feed at parallactic angle ψ (Q/U turned by 2ψ),
+  `R(ψ) D M D R(ψ)ᵀ = R(ψ + 90°) F M F R(ψ + 90°)ᵀ`, while
+  `R(ψ) F M F R(ψ)ᵀ` is different. Both identities were checked
+  numerically. A sweep that pairs `F` with 0° and 90° offsets of the
+  polarisation rotation therefore contains the swap. Which offset won tells
+  you whether a result is a genuine sign flip or just the `H ⇄ V`
+  relabelling.
+
+A dish symmetric about its vertical plane satisfies
+`J(−l, m) = P J(l, m) P`: the mirror reverses the H component and leaves V
+alone. MeerKAT's optics are symmetric about that plane (dV23 §2). So
+**wherever the symmetry holds, `flip_x` is indistinguishable from `F`**. The
+feed and dipoles are nominally symmetric about the horizontal plane too, so
+`flip_y ≈ F` for the feed-dominated cross-pol. The offset-Gregorian optics
+are not symmetric top to bottom, though (dV23 §3.2's vertical profile). Both
+symmetries break in the upper band, where the OMT's asymmetric TE21 mode
+switches on: dVC22 sees cross-pol asymmetry "above 1284 MHz" and puts the
+cutoff at 1387 MHz. This predicts cgchoza's pattern: the mirrors stand in
+for `F` low in the band and fail at 1.44 and 1.55 GHz. **Above about
+1.4 GHz is where the knobs separate. Run discriminating tests there.**
+
+**Tension with the `flip_y` evidence.** `F` leaves the `I→I` Mueller element
+unchanged. If pfb-imaging's ESO137-006 diagnostic, the basis for the
+interim `flip_y` default, was Stokes I only, the receptor handedness cannot
+explain its preference. It would then be evidence about the sign of `m` in
+the I pattern's vertically asymmetric part, or about a flip elsewhere in
+pfb-imaging's chain. That points the other way from item 1 and cgchoza's
+result. Reconcile the two before changing the default. Until then `flip_y`
+stays the default and issues #9–#12 stay open.
+
+### The data's frame (M219): check it in every orientation test
+
+A beam test compares the beam's frame with the data's. Before trusting a
+result, establish all of the following:
+
+- **Receptor labelling.** A default MeerKAT archive export, MS included,
+  has `X = H` (M219 §4.2 and its footnote 13), the same as the BDS. The BDS
+  then applies to the feed-frame data directly. If the MS or a pipeline has
+  been relabelled to IAU (`X = V`), swap the beam to match (`X J X`, or
+  `D M D` in Stokes). Look at the `FEED` table (`POLARIZATION_TYPE`,
+  `RECEPTOR_ANGLE`) and the pipeline's documentation; do not assume.
+  - **PrepKAT `feed_flip`** (`JSKenyon/PrepKAT`,
+    `prepkat/feed_flip/__init__.py`) is one such relabelling. Per row it
+    rewrites `(XX, XY, YX, YY)` as `(YY, YX, XY, XX)`, which is `A V Aᴴ`
+    with `A = [[0, 1], [1, 0]]`, the same as `A J_p` and `A J_q` for both
+    antennas. So it is the pure receptor swap: data Stokes go through `D`
+    (Q and V negated, U unchanged), and the BDS needs `D M D` to match.
+    It has no sign change, so at S band the reversed H dipole is still
+    there for cross-hand calibration to absorb. It does not relabel
+    `CORR_TYPE`, so the column labelled `XX` then holds `VV`.
+  - It marks each flipped column with the keyword `PREPKAT_FEED_FLIP`.
+    Check for it: `pt.table(ms).getcolkeywords("DATA")`. Only `DATA`,
+    `WEIGHT_SPECTRUM` and `FLAG` are flipped by default.
+    `CORRECTED_DATA`, `MODEL_DATA`, `WEIGHT` and `SIGMA*` keep the old
+    order unless passed with `--column`. Check the keyword on the column
+    the test actually reads (M1 reads `CORRECTED_DATA`).
+  - It also sets every `FEED::RECEPTOR_ANGLE` to 0 and keeps no copy of
+    the previous values. Any parallactic correction applied afterwards
+    (which adds the receptor angle) therefore uses a zero receptor angle,
+    whatever the export wrote.
+- **Parallactic correction.** If the data were derotated (CASA
+  `parang=True`, polkat; cgchoza's case), rotate the beam's polarisation
+  axes into the sky frame too, not only its sampling position. The M1 script
+  (`scripts/test_beam_orientation.py`) reads `CORRECTED_DATA` and rotates
+  only where the source samples the beam, so **it assumes feed-frame,
+  non-derotated data**.
+- **Cross-hand-phase branch.** A cross-hand phase solved without the known
+  sign of a polarised calibrator's `U` leaves φ versus φ + π open. On the
+  data side that is `F` again: a π shift negates both cross-hands. Expect H
+  reverse-wired at S band.
+- **The mean-beam floor.** dV23 Table 3 puts the median error in
+  instrumental polarisation at about 0.9% at 1500 MHz for the array-average
+  beam, before any convention error. Residuals at that level do not reject a
+  convention.
+
+**cgchoza's question 3, for M1 itself.** The calibration provenance of the
+cached `pks1934_offset.ms` (parallactic correction, cross-hand branch,
+relabelling) is **not recorded in this repo**. Read it from the MS's
+`HISTORY` and `FEED` tables before the next M1 run; the MS was not on disk
+when this section was written. If it was derotated, M1's model is wrong
+independently of any beam flip.
+
+### Next tests, in order
+
+1. Add the cross-pol sign (`F`, with `flip_y = False`) and the receptor
+   swap (`D`) to M1's `PERTURBATIONS`, and run them alongside `flip_y`
+   above 1.39 GHz. Do the same in cgchoza's overlap test.
+2. Settle the data frame of the M1 MS (above).
+3. Ask MdV three things: does the npz store `m` ascending per Eq 2; which
+   way do the H and V unit vectors point; and what sign convention did the
+   xy-phase correction use?
 
 **Deferred to:**
 - issue #9 — diagnose why the recovered offset-field spectra aren't flat
@@ -409,7 +592,7 @@ and `test` groups), `src/meerkat_beams/core/mdv_beams_to_bds.py:86,118-123` (the
 `scripts/beam_orientation/phase_rotate.py:1-13`, `tests/conftest.py:14-32`,
 `tests/test_beam_orientation_mueller.py::test_assemble_mueller_signs_swap_propagate`,
 `tests/test_beam_orientation_ms_io.py`, `tests/test_beam_orientation_plots.py`,
-commits `616906b`, `0496366` (`flip_y`), `193dddb` (`flip_y` in `get_source_coordinates`), PR #8 (merge note, M1 checklist), ratt-ru/pfb-imaging#417, issues #9, #10, #11,
+commits `616906b`, `0496366` (`flip_y`), `193dddb` (`flip_y` in `get_source_coordinates`), PR #8 (merge note, M1 checklist), ratt-ru/pfb-imaging#417, `docs/wiki/literature.md` (dV23, dVC22, EVLA Memo 219), cgchoza's comment on issue #9 (2026-12-03), issues #9, #10, #11,
 #12, #13, #14 (`gh issue view 14`: breifast not yet adopted, transpose
 currently correct, "do not action until breifast actually switches"), #15,
 `~/software/pfb-imaging/docs/wiki/image-and-beam-orientation.md`.
