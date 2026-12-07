@@ -17,7 +17,7 @@ when a page and the code disagree.
 
 **Verification contract:** every page's frontmatter carries
 `last_verified_commit` — the last commit that changed the code the page covers
-(`log.md` covers no code and carries none; `CLAUDE.md` has the stamping
+(`log.md` covers no code and carries none; `AGENTS.md` has the stamping
 procedure). To assess staleness: `git diff <stamp>..HEAD -- <files the page covers>`; a
 non-empty diff means re-verify the page before trusting it. Maintenance rule:
 if your change invalidates or extends a page, update the page and refresh its
@@ -40,6 +40,6 @@ agent output; cite code, tests, commits, or issues instead.
 
 - **How to work in this codebase** (harness/edit rules, `cli/*.py` generation
   and round-trip discipline, commit message format, hip-cargo mechanics,
-  Python support policy, test markers): `CLAUDE.md` at the repo root.
+  Python support policy, test markers): `AGENTS.md` at the repo root.
 - **Install and usage** (package install, `mbeams` CLI walkthrough): `README.md`
   at the repo root.

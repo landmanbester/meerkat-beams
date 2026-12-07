@@ -17,7 +17,7 @@ Where a skill says "write an ADR", add an entry to `docs/wiki/design-decisions.m
 - Add `## D<n> — <title>` at the **end** of the file, using the next free D-number. Entries are not in file order (the `Recurring gotchas` and `Sources` sections sit between them), so find the highest existing number rather than reading the last heading's neighbours.
 - Use the Context / Decision / Rationale / Consequences form of the existing entries.
 - Update the "numbered D1–D<n>" line in the page intro.
-- Follow the wiki maintenance rules in `CLAUDE.md` ("LLM wiki"): refresh the page's `timestamp` and `last_verified_commit` as that section defines, and add a line to `docs/wiki/log.md`.
+- Follow the wiki maintenance rules in `AGENTS.md` ("LLM wiki"): refresh the page's `timestamp` and `last_verified_commit` as that section defines, and add a line to `docs/wiki/log.md`.
 
 ## Use the glossary's vocabulary
 

@@ -166,7 +166,7 @@ install, not the full test suite. A new `[full]` requirement needs
 
 **Source:** `pyproject.toml:6-9,31-67`; `tests/test_extras.py`;
 `.github/workflows/ci.yml` (the `test` matrix and the `lightweight` job);
-CLAUDE.md ("Conventions" section).
+AGENTS.md ("Conventions" section).
 
 ## D6 — Band cache under `MBEAMS_CACHE_DIR`
 
@@ -238,7 +238,7 @@ every cab command is registered on the app — treat a round-trip failure as "ca
 YAML needs a fix" or "hip-cargo regen is non-idempotent (upstream bug)",
 never as license to hand-patch `cli/*.py`.
 
-**Source:** CLAUDE.md ("CLI ↔ cab generation" section);
+**Source:** AGENTS.md ("CLI ↔ cab generation" section);
 `tests/test_roundtrip.py` (`test_the_committed_cli_is_what_generate_function_emits`,
 `test_the_committed_cab_is_what_generate_cabs_emits`,
 `test_the_core_function_accepts_what_the_wrapper_passes`,
@@ -725,7 +725,7 @@ you touch the fixtures.
 - PR #8 (merge note, M1/M2 checklists)
 - `docs/wiki/beamwizard.md`, `docs/wiki/beam-orientation.md`,
   `docs/wiki/data-model.md`
-- CLAUDE.md ("Architecture", "CLI ↔ cab generation", "Conventions"
+- AGENTS.md ("Architecture", "CLI ↔ cab generation", "Conventions"
   sections)
 - issue #30 (MeerKAT+ Mueller blocks per baseline group), issue #27
   (`partition_mueller`, the follow-up this foundation is for)
