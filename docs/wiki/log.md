@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-08T13:00:00Z
+timestamp: 2026-12-08T16:39:21Z
 ---
 
 # Wiki changelog
@@ -892,3 +892,16 @@ Docs only; no code changed.
   a line). `design-decisions.md` has no other change; re-stamped `668a43e`,
   since no covered code changed between its old stamp `92b55b9` and this
   commit.
+
+## 2026-12-08 — receptor-swap rule corrected (verified at `668a43e`)
+
+- `beam-orientation.md`: the first data-frame checklist bullet had the
+  receptor rule backwards. It said to use the beams as-is on IAU-relabelled
+  data and to swap on native data, contradicting the "Receptor labelling"
+  bullet and the PrepKAT entry. Now: IAU-relabelled data (`X = V`) need
+  `R(ψ) D M D R(ψ)ᵀ`, which is cgchoza's polkat result; native data
+  (`X = H`) share the BDS labels and need no swap, with the derotated
+  native case marked untested. Raised by Greptile on #74. The labelling
+  bullet gains a polkat entry: its default 1GC steps `SWPHV` and `ZEROF`
+  do the same pure swap as PrepKAT and zero `RECEPTOR_ANGLE`, marked only
+  by the flag version `after_swap_and_zero`. Keeps `668a43e`.

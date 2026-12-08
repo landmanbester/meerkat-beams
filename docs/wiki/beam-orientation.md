@@ -3,7 +3,7 @@ type: Subsystem Notes
 title: Beam orientation and (Y, X) map-order conventions
 description: The settled (Y, X) rotation-averaged map order, parallactic-angle rotation averaging, the still-provisional beam-orientation convention with its open M1 validation, what the MdV papers and EVLA Memo 219 settle about it (the dVC22 axis signs, receptor 0 = H and the non-IAU frame, the cross-pol-sign symmetry argument behind cgchoza's issue #9 result, the data-frame checklist), and the katbeam comparison probe that corroborates the BDS transpose but not the sign flips.
 tags: [beam, orientation, conventions, rotation, parallactic, yx-order, katbeam, iau, receptors, cross-pol]
-timestamp: 2026-12-08T13:00:00Z
+timestamp: 2026-12-08T16:39:21Z
 last_verified_commit: 668a43e
 ---
 
@@ -349,16 +349,23 @@ A beam test compares the beam's frame with the data's. Before trusting a
 result, establish all of the following:
 
 - **Which correction the beam needs (issue #9, December 2026).** The BDS
-  is in MeerKAT's native receptor frame, not IAU. If the MS has been made
-  IAU-compliant (feed flip plus `RECEPTOR_ANGLE` set to 0, e.g. by PrepKAT),
-  use the beams as they are, with `flip_y = False`. If it has not, swap the
-  beam's receptors and add 90° to the sky rotation:
-  `R(ψ + 90°) D M D R(ψ + 90°)ᵀ`. cgchoza's winning Galactic Centre
-  correction, `R(ψ + 90°) F M F R(ψ + 90°)ᵀ`, equals `R(ψ) D M D R(ψ)ᵀ` by
-  the identity above. meerkat-beams cannot tell which case applies. Only the
-  MS records it (PrepKAT's `PREPKAT_FEED_FLIP` keyword, below), so the
-  consumer must check: pfb-imaging is to detect it. Without such a record
-  the orientation cannot be guaranteed.
+  is in MeerKAT's native receptor frame (receptor 0 = H), not IAU. Use the
+  pattern with `flip_y = False` in both cases below; only the receptor
+  labels differ.
+  - **IAU-relabelled data** (`X = V`: feed flip plus `RECEPTOR_ANGLE` set
+    to 0, by PrepKAT or polkat) need the beam's receptors swapped to match:
+    `R(ψ) D M D R(ψ)ᵀ` once derotated to the sky frame. This is cgchoza's
+    winning Galactic Centre correction on polkat data,
+    `R(ψ + 90°) F M F R(ψ + 90°)ᵀ`, by the identity above.
+  - **Native data** (`X = H`, a default export) share the BDS labels, so
+    no swap (next bullet). If such data were derotated, the beam's rotation
+    must use the receptor angle the derotation used (mvftoms writes −90°).
+    That case has not been tested against data.
+
+  meerkat-beams cannot tell which case applies. The MS records it only
+  sometimes: PrepKAT leaves the `PREPKAT_FEED_FLIP` keyword and polkat a
+  flag version (both below). The consumer must check; pfb-imaging is to
+  detect it. Without such a record the orientation cannot be guaranteed.
 - **Receptor labelling.** A default MeerKAT archive export, MS included,
   has `X = H` (M219 §4.2 and its footnote 13), the same as the BDS. The BDS
   then applies to the feed-frame data directly. If the MS or a pipeline has
@@ -384,6 +391,14 @@ result, establish all of the following:
     the previous values. Any parallactic correction applied afterwards
     (which adds the receptor angle) therefore uses a zero receptor angle,
     whatever the export wrote.
+  - **polkat** (`AKHughes1994/polkat` at `78ef232`) does the same by
+    default (`CAL_1GC_RENAME_FEEDS = True` in `oxkat/config.py`). Its 1GC
+    step `SWPHV` runs `tools/correct_parang.py -ad -npa`, which rewrites
+    `DATA` in place as `A V A` with `A` the unit anti-diagonal: the same
+    pure swap. Step `ZEROF` (`oxkat/1GC_02_zero_feed.py`) then sets every
+    `FEED::RECEPTOR_ANGLE` to 0. Only `DATA` is swapped, not
+    `WEIGHT_SPECTRUM` or `FLAG`. It writes no column keyword; the marker is
+    the flag version `after_swap_and_zero`.
 - **Parallactic correction.** If the data were derotated (CASA
   `parang=True`, polkat; cgchoza's case), rotate the beam's polarisation
   axes into the sky frame too, not only its sampling position. The M1 script
