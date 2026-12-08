@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-04T16:30:00Z
+timestamp: 2026-12-08T13:00:00Z
 ---
 
 # Wiki changelog
@@ -872,3 +872,23 @@ Docs only; no code changed.
   "unpolarised-only" wording is replaced: the ambiguity is about solving
   without the polarised calibrator's known `U` sign. Raised by Greptile on
   #71. Stamps unchanged.
+
+## 2026-12-08 — `flip_y` default reverted to `False` (verified at `668a43e`)
+
+- `beam-orientation.md`: the interim-default paragraph is now history.
+  Literature item 4 (the npz stores `m` ascending) moves to "Settled", on
+  cgchoza's inset check and bennahugo's confirmation on issue #9. The
+  "tension" paragraph is resolved in favour of the unflipped pattern; why
+  the ESO137-006 residuals preferred the flip is still open. The data-frame
+  checklist gains the rule from issue #9: use the beams as-is on
+  IAU-relabelled data (PrepKAT), else `R(ψ + 90°) D M D R(ψ + 90°)ᵀ`. The M1
+  perturbation note now says which commit range ran flipped. Re-stamped
+  `668a43e`.
+- `beamwizard.md`: `flip_y` defaults to `False`; the renamed test
+  `test_flip_y_on_negates_the_beam_frame_m` replaces
+  `test_flip_y_off_restores_the_unflipped_transform`. Re-stamped `668a43e`.
+- `beam-orientation.md`, `beamwizard.md`, `design-decisions.md`: every
+  `utils.py` line citation from 774 on moves down one (the docstring gained
+  a line). `design-decisions.md` has no other change; re-stamped `668a43e`,
+  since no covered code changed between its old stamp `92b55b9` and this
+  commit.
