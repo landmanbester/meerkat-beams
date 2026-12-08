@@ -3,8 +3,8 @@ type: Subsystem Notes
 title: Beam orientation and (Y, X) map-order conventions
 description: The settled (Y, X) rotation-averaged map order, parallactic-angle rotation averaging, the still-provisional beam-orientation convention with its open M1 validation, what the MdV papers and EVLA Memo 219 settle about it (the dVC22 axis signs, receptor 0 = H and the non-IAU frame, the cross-pol-sign symmetry argument behind cgchoza's issue #9 result, the data-frame checklist), and the katbeam comparison probe that corroborates the BDS transpose but not the sign flips.
 tags: [beam, orientation, conventions, rotation, parallactic, yx-order, katbeam, iau, receptors, cross-pol]
-timestamp: 2026-12-04T16:30:00Z
-last_verified_commit: 193dddb
+timestamp: 2026-12-08T16:39:21Z
+last_verified_commit: 668a43e
 ---
 
 # Beam orientation and (Y, X) map-order conventions
@@ -29,13 +29,13 @@ which is about the sky→pixel transform, not the array layout.
 
 ## Settled: `(Y, X)` map order
 
-`get_rotation_averaged_beam` (`src/meerkat_beams/utils.py:1373`) returns
+`get_rotation_averaged_beam` (`src/meerkat_beams/utils.py:1374`) returns
 `(mean, variance)` maps in `(Y, X)` index order — FITS convention, axis 0 =
 m/north, axis 1 = l/east:
 
 ```python
 if l.ndim == 1 and m.ndim == 1:
-    ll, mm = np.meshgrid(l, m)          # utils.py:1519, default indexing="xy"
+    ll, mm = np.meshgrid(l, m)          # utils.py:1520, default indexing="xy"
 elif l.ndim == 2 and m.ndim == 2:
     ...
     ll, mm = l, m                        # 2D inputs passed through as-is
@@ -46,7 +46,7 @@ For 1D `l`/`m` inputs the default `np.meshgrid(l, m)` (`"xy"` indexing, not
 needed. With `spi` given (or a single frequency) the returned shape is
 `(NY, NX)`; otherwise `(NFREQ, NY, NX)`. 2D `l`/`m` inputs must already be
 `(Y, X)`-shaped grids and are passed through in that orientation
-(`utils.py:1468` docstring).
+(`utils.py:1469` docstring).
 
 The pfb-imaging `hci` command consumes these maps as `(Y, X)` with **no
 on-receipt transpose** (confirmed by pfb-imaging's own
@@ -86,7 +86,7 @@ Two `BeamWizard` methods rotate through parallactic angle:
   the beam as parallactic angle rotates over the supplied `times`. With
   `spi` given, returns a frequency-averaged gain weighted by
   `(f/f0)**spi`.
-- `get_rotation_averaged_beam` (`utils.py:1373`, described above) — mean +
+- `get_rotation_averaged_beam` (`utils.py:1374`, described above) — mean +
   variance over the same parallactic-angle rotations, but for a full l/m
   grid (degrees) instead of a single source track. `time_stepping`
   subsamples the time axis; `pixel_stepping > 1` computes on a coarser
@@ -107,7 +107,7 @@ Pinned by `test_time_variable_beamgain_at_centre`,
 
 ## PROVISIONAL: the orientation convention
 
-`get_source_coordinates` (`utils.py:1152`) converts a source's separation
+`get_source_coordinates` (`utils.py:1153`) converts a source's separation
 and position angle from the pointing centre into beam-pixel offsets:
 
 ```python
@@ -121,7 +121,7 @@ if self.flip_y:
     y = -y
 ```
 
-(`utils.py:1185-1193`; the `flip_y` lines are the interim default below). That inline comment is original and accurate: this
+(`utils.py:1186-1194`; the `flip_y` lines are off by default, see below). That inline comment is original and accurate: this
 convention has **never been rigorously verified**, only assumed. It is not
 equivalent in status to the `(Y, X)` map order above — do not present it as
 settled.
@@ -161,8 +161,10 @@ not yet been confirmed for all fields. Pinned (propagation of `signs`/`swap`
 through `assemble_mueller`, not the physical-correctness question):
 `tests/test_beam_orientation_mueller.py::test_assemble_mueller_signs_swap_propagate`.
 
-**Interim default: `flip_y` (November 2026).** `BeamWizard.flip_y` (default
-`True`) negates the beam-frame `m` inside `lm_to_pixel`'s `angle` path, after
+**`flip_y`: interim default, reverted (November–December 2026).** Since
+`668a43e`, `BeamWizard.flip_y` defaults to `False` and the MdV patterns are
+used as supplied. The rest of this paragraph records why it was turned on in
+0.4.0rc1/rc2 (`0496366`). With it on, it negates the beam-frame `m` inside `lm_to_pixel`'s `angle` path, after
 the parallactic rotation: the supplied patterns are flipped vertically, as
 `docs/beam_orientation_diagram.pdf` says they must be ("Upward side of beam
 (i.e. flip patterns vertically)"). The evidence is pfb-imaging's ESO137-006
@@ -170,14 +172,16 @@ MeerKAT+ residual diagnostic: with a fixed deconvolved model, re-evaluating
 the per-scan beams with this flip lowered the residual around the brightest
 sources (by 14-19% around the worst of them) where `flip_x` was neutral. That
 model was deconvolved under the unflipped beam, so the comparison favoured the
-old orientation and the flip still won near sources. It is a stop-gap until
-the reference beams are regenerated in the right orientation, not a
-validation of the convention: issues #9-#12 stay open.
+old orientation and the flip still won near sources. It was meant as a
+stop-gap, not a validation of the convention. It was reverted after issue #9
+found the npz stores `m` ascending (item 4 below), so the flip turned the
+pattern upside down.
 
 The renders (`get_rotation_averaged_beam`, `get_time_freq_beam`, and through
 them every pfb-imaging consumer) and `get_source_coordinates` (and so
 `get_time_variable_beamgain`) all take the flip; `bds_to_fits` (the BDS's own
-frame) does not. Set `wizard.flip_y = False` for the previous behaviour.
+frame) does not. Set `wizard.flip_y = True` to reproduce the rc1/rc2
+behaviour.
 
 Until `193dddb` only the renders took it, so a point gain sampled the
 unflipped pattern while the maps were flipped: on the L cube 0.4 deg off the
@@ -192,20 +196,22 @@ the rotation average to 1e-4. Pinned by
 to 5e-3 pixel with `flip_y` on and off; the two were up to 24 pixels apart
 before.
 
-**The M1 perturbations are now relative to the flip.** Because
-`assemble_mueller` passes `signs`/`swap` into `get_source_coordinates`,
-`none` now means the flipped default and the `flip_y` entry `(1, -1)`
-cancels it. Every M1 run before `193dddb` used the unflipped frame,
-whatever `flip_y` said, since `get_source_coordinates` was never flipped;
-reproduce one with `bw.flip_y = False` on the wizard
-`scripts/test_beam_orientation.py` builds.
+**The M1 perturbations are relative to the default.** `assemble_mueller`
+passes `signs`/`swap` into `get_source_coordinates`, which applies `flip_y`
+after them. With the default off, `none` is the unflipped pattern and the
+`flip_y` entry `(1, -1)` is the vertical flip. So M1 runs before `193dddb`
+and from `668a43e` on are in the same frame. Runs from `193dddb` up to
+`668a43e` had `none` flipped and the `flip_y` entry cancelling it; reproduce
+one with `bw.flip_y = True` on the wizard `scripts/test_beam_orientation.py`
+builds.
 
 **Convention knobs still under investigation** (per PR #8's M1 checklist):
 phase-rotation exponent sign, w-term sign — `scripts/beam_orientation/phase_rotate.py`'s
 docstring records the sign convention currently being validated (a `+2πi`
 exponent, `w·(Δn − 1)` w-term) and flags both signs as candidate flips if
 the parallactic-angle controls above don't isolate the issue — `T` vs
-`T*`, and a possible BDS Y-axis flip. The literature review below adds three
+`T*`, and a possible BDS Y-axis flip (settled since: no flip, item 4
+below). The literature review below adds three
 more, none of them in `PERTURBATIONS` yet: the **cross-pol sign** (negating
 `jones[0, 1]` and `jones[1, 0]`, which equals cgchoza's handedness flip), the
 **receptor swap** `H ⇄ V` (the IAU relabelling), and the **frame of the
@@ -249,7 +255,8 @@ leakage is real but could not discriminate between the models.
    at higher azimuth, `+m` = target above. With `flip_y = False` the code
    samples the BDS as if its arrays hold `l` and `m` ascending, which is
    what the BDS `X`/`Y` coordinates say. `flip_y = True` is right only if
-   MdV stored `m` descending.
+   MdV stored `m` descending, which item 4 rules out. `flip_y = False` is
+   the default again since `668a43e`.
 2. **Receptor 0 is H, and Q is positive for H.** dVC22 and the diagram
    ("HV (horizontal dipole response to vertical polarized wavefront)") give
    `E_pq` with `p` = receptor and `q` = field, which is the BDS's
@@ -262,15 +269,22 @@ leakage is real but could not discriminate between the models.
    the vertical. The katbeam probe and cgchoza's ellipticity check both
    find it on stored `Y`.
 
+4. **The npz stores `m` ascending** (cgchoza's question 2; settled on
+   issue #9, December 2026). The diagram's inset shows "Downward side of
+   beam" at the *top* and says "flip patterns vertically". That is exactly
+   how an `m`-ascending array looks when drawn with matplotlib's default
+   `imshow(origin="upper")`, with row 0 (most negative `m`) on top. On its
+   own the diagram fits either reading, and the papers give no array layout.
+   Two checks decided it. cgchoza's inset was redrawn from the 1500 MHz
+   array with row 0 on top and matched it, lopsided lobes included. The
+   diagram labels that top edge the beam's downward side, so increasing `m`
+   is up. bennahugo then confirmed that flipping y is not needed. So "flip
+   patterns vertically" describes the figure, not the array, and the
+   `flip_y` default was reverted (`668a43e`). MdV has not confirmed this
+   directly.
+
 ### Not settled by any source
 
-4. **Whether the npz stores `m` ascending** (cgchoza's question 2). The
-   diagram's inset shows "Downward side of beam" at the *top* and says
-   "flip patterns vertically". That is exactly how an `m`-ascending array
-   looks when drawn with matplotlib's default `imshow(origin="upper")`, with
-   row 0 (most negative `m`) on top. The diagram is therefore consistent
-   with the *array* being upside down and equally with only the *figure*
-   being so. The papers give no array layout.
 5. **Which way the H and V unit vectors point** (cgchoza's question 1). No
    source states their direction or their handedness with the propagation
    direction. MdV's L-band release is named
@@ -281,7 +295,7 @@ leakage is real but could not discriminate between the models.
      φ from φ + π;
    - every S-band H dipole is effectively reverse-wired.
 
-   Only MdV can answer 4 and 5 directly.
+   Only MdV can answer 5 directly.
 
 ### Why cgchoza's fix and the mirrors look alike: a symmetry argument
 
@@ -325,14 +339,33 @@ interim `flip_y` default, was Stokes I only, the receptor handedness cannot
 explain its preference. It would then be evidence about the sign of `m` in
 the I pattern's vertically asymmetric part, or about a flip elsewhere in
 pfb-imaging's chain. That points the other way from item 1 and cgchoza's
-result. Reconcile the two before changing the default. Until then `flip_y`
-stays the default and issues #9–#12 stay open.
+result. Items 1 and 4 won: the default is unflipped since `668a43e`. Why the
+ESO137-006 residuals preferred the flip is still unexplained. Issues #9–#12
+stay open for the receptor frame and the M1 validation.
 
 ### The data's frame (M219): check it in every orientation test
 
 A beam test compares the beam's frame with the data's. Before trusting a
 result, establish all of the following:
 
+- **Which correction the beam needs (issue #9, December 2026).** The BDS
+  is in MeerKAT's native receptor frame (receptor 0 = H), not IAU. Use the
+  pattern with `flip_y = False` in both cases below; only the receptor
+  labels differ.
+  - **IAU-relabelled data** (`X = V`: feed flip plus `RECEPTOR_ANGLE` set
+    to 0, by PrepKAT or polkat) need the beam's receptors swapped to match:
+    `R(ψ) D M D R(ψ)ᵀ` once derotated to the sky frame. This is cgchoza's
+    winning Galactic Centre correction on polkat data,
+    `R(ψ + 90°) F M F R(ψ + 90°)ᵀ`, by the identity above.
+  - **Native data** (`X = H`, a default export) share the BDS labels, so
+    no swap (next bullet). If such data were derotated, the beam's rotation
+    must use the receptor angle the derotation used (mvftoms writes −90°).
+    That case has not been tested against data.
+
+  meerkat-beams cannot tell which case applies. The MS records it only
+  sometimes: PrepKAT leaves the `PREPKAT_FEED_FLIP` keyword and polkat a
+  flag version (both below). The consumer must check; pfb-imaging is to
+  detect it. Without such a record the orientation cannot be guaranteed.
 - **Receptor labelling.** A default MeerKAT archive export, MS included,
   has `X = H` (M219 §4.2 and its footnote 13), the same as the BDS. The BDS
   then applies to the feed-frame data directly. If the MS or a pipeline has
@@ -358,6 +391,14 @@ result, establish all of the following:
     the previous values. Any parallactic correction applied afterwards
     (which adds the receptor angle) therefore uses a zero receptor angle,
     whatever the export wrote.
+  - **polkat** (`AKHughes1994/polkat` at `78ef232`) does the same by
+    default (`CAL_1GC_RENAME_FEEDS = True` in `oxkat/config.py`). Its 1GC
+    step `SWPHV` runs `tools/correct_parang.py -ad -npa`, which rewrites
+    `DATA` in place as `A V A` with `A` the unit anti-diagonal: the same
+    pure swap. Step `ZEROF` (`oxkat/1GC_02_zero_feed.py`) then sets every
+    `FEED::RECEPTOR_ANGLE` to 0. Only `DATA` is swapped, not
+    `WEIGHT_SPECTRUM` or `FLAG`. It writes no column keyword; the marker is
+    the flag version `after_swap_and_zero`.
 - **Parallactic correction.** If the data were derotated (CASA
   `parang=True`, polkat; cgchoza's case), rotate the beam's polarisation
   axes into the sky frame too, not only its sampling position. The M1 script
@@ -386,9 +427,9 @@ independently of any beam flip.
    swap (`D`) to M1's `PERTURBATIONS`, and run them alongside `flip_y`
    above 1.39 GHz. Do the same in cgchoza's overlap test.
 2. Settle the data frame of the M1 MS (above).
-3. Ask MdV three things: does the npz store `m` ascending per Eq 2; which
-   way do the H and V unit vectors point; and what sign convention did the
-   xy-phase correction use?
+3. Ask MdV three things: confirm the npz stores `m` ascending per Eq 2
+   (now the default); which way do the H and V unit vectors point; and what
+   sign convention did the xy-phase correction use?
 
 **Deferred to:**
 - issue #9 — diagnose why the recovered offset-field spectra aren't flat
@@ -582,8 +623,8 @@ one-pixel-mirror regression guards),
 with the command above), `pyproject.toml` (katbeam git-main pin in the `dev`
 and `test` groups), `src/meerkat_beams/core/mdv_beams_to_bds.py:86,118-123` (the
 `Y,X` assumption this probe tests),
-`src/meerkat_beams/utils.py:1152-1194` (`get_source_coordinates`),
-`src/meerkat_beams/utils.py:1373-1660` (`get_rotation_averaged_beam`),
+`src/meerkat_beams/utils.py:1153-1195` (`get_source_coordinates`),
+`src/meerkat_beams/utils.py:1374-1661` (`get_rotation_averaged_beam`),
 `tests/test_beam_wizard.py` (tests listed above),
 `scripts/test_beam_orientation.py:1-53`,
 `scripts/beam_orientation/mueller.py:91-131` (`assemble_mueller`),
@@ -592,7 +633,7 @@ and `test` groups), `src/meerkat_beams/core/mdv_beams_to_bds.py:86,118-123` (the
 `scripts/beam_orientation/phase_rotate.py:1-13`, `tests/conftest.py:14-32`,
 `tests/test_beam_orientation_mueller.py::test_assemble_mueller_signs_swap_propagate`,
 `tests/test_beam_orientation_ms_io.py`, `tests/test_beam_orientation_plots.py`,
-commits `616906b`, `0496366` (`flip_y`), `193dddb` (`flip_y` in `get_source_coordinates`), PR #8 (merge note, M1 checklist), ratt-ru/pfb-imaging#417, `docs/wiki/literature.md` (dV23, dVC22, EVLA Memo 219), cgchoza's comment on issue #9 (2026-12-03), issues #9, #10, #11,
+commits `616906b`, `0496366` (`flip_y`), `193dddb` (`flip_y` in `get_source_coordinates`), `668a43e` (`flip_y` default reverted), PR #8 (merge note, M1 checklist), ratt-ru/pfb-imaging#417, `docs/wiki/literature.md` (dV23, dVC22, EVLA Memo 219), cgchoza's comments on issue #9 (2026-12-03, 2026-12-07) and landmanbester's (2026-12-08), issues #9, #10, #11,
 #12, #13, #14 (`gh issue view 14`: breifast not yet adopted, transpose
 currently correct, "do not action until breifast actually switches"), #15,
 `~/software/pfb-imaging/docs/wiki/image-and-beam-orientation.md`.
