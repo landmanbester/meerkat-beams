@@ -115,6 +115,9 @@ def test_spliced_s_band_inputs():
             repaired = ds.BEAM.isel(chan=slice(join - 20, join + 21)).values
             assert repaired.shape == (4, 41, 128, 128)
             assert np.isfinite(repaired).all()
+            # Raw on-axis HH at 2625 MHz from the Suricat npz array_average.
+            # Comparing the three windows alone would also accept an unrepaired splice.
+            np.testing.assert_allclose(repaired[0, 20, 64, 64], 0.9997924 + 0.00022062057j, rtol=0, atol=1e-7)
             if reference is None:
                 reference = repaired
             else:
