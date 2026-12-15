@@ -57,6 +57,15 @@ Each S sub-band has its own download. For example, `BeamWizard(band="S2")` fetch
 
 Use `bw.freq_range` for the exact limits in Hz. With the default frequency policy, rounding the last channel up puts it outside the allowed range.
 
+`meerkat_beams.bands` names the band an observation used, so a pipeline can pick the beam from the data. `BAND_FREQ_RANGES_HZ` holds each band's nominal receiver passband. `identify_band(lo_hz, hi_hz, labels=..., edge_widths=...)` takes the lowest and highest channel frequencies of the whole spectral window. It returns the one band whose passband contains them. Receiver labels such as `UHF` or `S2-band` resolve windows in the overlap of two bands. Each edge channel's width allows for a regrid that moved it just outside its band. Ambiguous, conflicting or out-of-band input raises `ValueError`. The module uses only the standard library, so the lightweight install can import it. The passband is not the evaluable range of a beam product: check frequencies against `bw.freq_range` or `bw.check_freqs`.
+
+```python
+from meerkat_beams.bands import identify_band
+
+identify_band(1968.75e6, 2842.9e6)              # "S1"
+identify_band(950e6, 1000e6, labels=["UHF"])    # "U"; without the label, U and L both fit
+```
+
 ### What else the wizard does
 
 - `get_rotation_averaged_beam`: the beam averaged over the observation's parallactic angles, or over a full turn with `average="azimuth"`.
