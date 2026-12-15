@@ -5,7 +5,62 @@ All notable changes to meerkat-beams are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0rc3] - 2026-12-15
+
+### Added
+
+- **bands**: Add nominal passbands and identify_band
+- **cache**: Add separate S1, S2 and S3 mean beams
+
+### CI
+
+- Limit Dependabot to security updates, run the locked ruff in pre-commit
+
+### Dependencies
+
+- Require hip-cargo>=0.5.0
+- Bump the Dockerfile's uv stage to 0.13.10
+
+### Documentation
+
+- Describe repaired S-band channels and the S0 and S4 cache refresh
+- Clarify single receiver labels and qualify cross-repository links
+- Record band identification as D23
+- Give exact S-band endpoints and record the splice check
+- Document S1–S3 frequency grids and repaired channels
+- **wiki**: Correct the receptor-swap rule for IAU-relabelled data
+- **wiki**: Record the flip_y default revert
+- The cross-hand-phase ambiguity is phi versus phi + pi
+- Add PrepKAT's feed flip to the orientation data-frame checklist
+- Fold the MdV holography papers and EVLA Memo 219 into the wiki
+- Record the build: changelog group in D10
+- Record the hip-cargo 0.5.0 floor and the changelog template
+- Name the command each pre-commit hook runs
+
+### Fixed
+
+- **cache**: Refresh S0 and S4 inputs and beams after the channel repair
+- **bands**: Treat a single receiver string as one label
+- Revert the flip_y default to False
+
+### Miscellaneous
+
+- Ignore per-developer agent setup
+- Make AGENTS.md the canonical agent guide
+- Group build: commits under Build in the changelog
+- Adopt hip-cargo 0.5.0's changelog template
+
+### Testing
+
+- Check the repaired S-band join against Suricat HH
+
+
 ## [0.4.0rc2] - 2026-11-30
+
+### Build
+
+- Drop the <3.14 cap on requires-python
+- Say uv needs --prerelease=allow for the hip-cargo rc floor
 
 ### CI
 
@@ -15,11 +70,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Record Python 3.14 support and the uncapped requires-python
 - Uv installs the 0.4.0rc1 release only with pre-releases enabled
-
-### Other
-
-- Drop the <3.14 cap on requires-python
-- Say uv needs --prerelease=allow for the hip-cargo rc floor
 
 
 ## [0.4.0rc1] - 2026-11-30
@@ -31,6 +81,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Place stored beam maps on a phase-centre grid with beam_on_grid
 - **BREAKING:** Name the pointing and phase centres and map between them
 - Add bds-to-fits command writing eidos-compatible FITS beam cubes
+
+### Build
+
+- Mark every [full] requirement python_version >= '3.11'
+- Install the container from uv.lock and let Dependabot track uv
 
 ### CI
 
@@ -61,7 +116,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Record hip-cargo 0.5.0rc2 from PyPI and the 3.11+ [full] markers
 - **wiki**: Record flip_y in get_source_coordinates
 - **wiki**: Record the hip-cargo pin move past #136
-- Record the hip-cargo 0.5.0 conformance
+- Record the hip-cargo 0.5.0 conformance (#61)
 - **wiki**: Record the per-call pointing centre for source gains
 - **wiki**: Record the interim flip_y default ([#62](https://github.com/landmanbester/meerkat-beams/pull/62))
 - Wiki for the Greptile fixes on #60
@@ -112,11 +167,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scaffold agent-skills config (issue tracker, triage labels, domain docs)
 - Merge main (#45, zarr-python 2 / xarray 2026.9 guard) into feat/bds-to-fits
 
-### Other
-
-- Mark every [full] requirement python_version >= '3.11'
-- Install the container from uv.lock and let Dependabot track uv
-
 ### Testing
 
 - Adopt the hip-cargo 0.5.0rc2 round-trip template
@@ -160,13 +210,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.0] - 2026-10-18
 
+### Build
+
+- Drop the Dockerfile git layer left over from the hip-cargo git pin
+
 ### CI
 
 - Run the test suite against zarr-python 2
 
 ### Changed
 
-- Thread and merge angles in get_rotation_averaged_beam
+- Thread and merge angles in get_rotation_averaged_beam (#39)
 
 ### Dependencies
 
@@ -191,10 +245,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Harden the rotation-averaging speed options (#40 review)
 - Address review of the zarr unpin
 - Select MS rows in NumPy instead of TaQL in ms_io
-
-### Other
-
-- Drop the Dockerfile git layer left over from the hip-cargo git pin
 
 ### Testing
 
@@ -223,6 +273,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **scripts**: Add frequency selection and residual stats to compare_katbeam
 - **scripts**: Add geometry and shape helpers to compare_katbeam
 - **scripts**: Add compare_katbeam skeleton and band-to-model map
+
+### Build
+
+- Upgrade hip-cargo >= 0.4.0
 
 ### CI
 
@@ -258,10 +312,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Normalise katbeam beams on axis and validate the frequency axis
 - Reject non-positive geometry and halve block memory
 - **scripts**: Re-register mirrors in compare_katbeam orientation sweep
-
-### Other
-
-- Upgrade hip-cargo >= 0.4.0
 
 ### Testing
 
@@ -300,6 +350,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add parametrized BDS regression tests for mdv_beams_to_bds
 
 
+[0.4.0rc3]: https://github.com/landmanbester/meerkat-beams/compare/v0.4.0rc2...v0.4.0rc3
 [0.4.0rc2]: https://github.com/landmanbester/meerkat-beams/compare/v0.4.0rc1...v0.4.0rc2
 [0.4.0rc1]: https://github.com/landmanbester/meerkat-beams/compare/v0.3.0...v0.4.0rc1
 [0.3.0]: https://github.com/landmanbester/meerkat-beams/compare/v0.2.0...v0.3.0
