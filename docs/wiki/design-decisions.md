@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-12-08T13:00:00Z
-last_verified_commit: 668a43e
+timestamp: 2026-12-15T09:06:11Z
+last_verified_commit: 2e07658
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -185,10 +185,18 @@ Downloads and conversions land in a sibling `.partial` directory first and
 are atomically promoted (`os.replace`) on success; a stale `.partial` or
 stale download tarball from a killed process is cleared on the next call
 (`_clear_partials`). Supported bands are exactly the keys of
-`BAND_GDRIVE_IDS` — `U`, `L`, `S0`, `S4` (S1/S2/S3 have no published
-gdrive ID; request those explicitly via `bds_name=` instead of
-`band=`). Concurrent first-time downloads of the same band from multiple
+`BAND_GDRIVE_IDS` — `U`, `L`, `S0`, `S1`, `S2`, `S3`, `S4`.
+Concurrent first-time downloads of the same band from multiple
 processes are **not** guarded — warm the cache from a single process.
+
+For #73 we published a separate mean-beam archive for each of S1–S3.
+This keeps a cold cache to one download and one conversion per requested
+band. Splicing the existing S0 and S4 downloads locally would put their
+unreliable edge channels in the middle of each new band. The published
+means use the repaired products from
+[ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30).
+The original S0 and S4 archives are unchanged. See [data-model.md](data-model.md)
+for the channel selection and provenance.
 
 **Consequences:** A second consumer of `cache.cache_root()` is the
 beam-orientation validation tooling's calibrator-MS cache
@@ -197,9 +205,9 @@ unlocked, single-process download posture. Any new "supported bands" work
 must update `BAND_GDRIVE_IDS`, not a separate hardcoded list — code that
 special-cases band names elsewhere risks drifting from this registry.
 
-**Source:** `cache.py:29-35` (`BAND_GDRIVE_IDS`/`SUPPORTED_BANDS`),
+**Source:** `cache.py:29-39` (`BAND_GDRIVE_IDS`/`SUPPORTED_BANDS`),
 `cache.py:1-21` (module docstring: cache layout, resolution order,
-concurrency posture), `cache.py:103-107` (`ensure_band_bds`);
+concurrency posture), `cache.py:107-111` (`ensure_band_bds`);
 `test_beam_wizard_band_routes_through_cache` (`tests/test_beam_wizard.py`),
 `test_registry_contains_expected_bands`,
 `test_ensure_band_bds_rejects_unknown_band`,
@@ -918,6 +926,7 @@ convention holds for every product:
 | product | range (MHz) | spacing (MHz) | short of receiver band |
 |---|---|---|---|
 | legacy U / L / S0 / S4 | 544.000–1087.469 / 856.000–1711.164 / 1750.000–2624.146 / 2625.000–3499.146 | 0.531 / 0.836 / 0.854 / 0.854 | top only, < 1 channel |
+| derived S1 / S2 / S3 | 1968.750–2842.896 / 2187.500–3061.646 / 2406.250–3280.396 | 0.854 | top only, < 1 channel |
 | MdV-2026 L (MeerKAT, MKE) | 869.375–1698.625 | 13.375 | 1 channel each end |
 | MdV-2026 S0 / S4 / MKE S3 | 1763.672–2611.328 / 2638.672–3486.328 / 2419.922–3267.578 | 13.672 | 1 channel each end |
 

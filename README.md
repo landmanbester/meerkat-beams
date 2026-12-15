@@ -45,7 +45,15 @@ The image supplies the phase centre (its reference direction, which is also the 
 
 The image is optional. Without one, pass the pointing centre and times explicitly (`set_pointing_centre`, or `pointing_centre=` and `times=` on the methods that take them). When the image or model grid's phase centre is not the pointing centre, pass `phase_centre=` as well (or `pointing_centre=` to a wizard with an attached image, whose reference direction is the phase centre). Frequencies default to every BDS channel.
 
-Supported bands: `U`, `L`, `S0`, `S4`. There are no S1, S2 or S3 beams: neither the mean-beam mirror nor the SARAO archive has them. To use a BDS you built yourself, pass `bds_name=` instead of `band=`.
+Supported bands are `U`, `L`, `S0`, `S1`, `S2`, `S3` and `S4`. To use a BDS you built yourself, pass `bds_name=` instead of `band=`.
+
+Each S sub-band has its own download. For example, `BeamWizard(band="S2")` fetches only the S2 array mean. S1–S3 use the array averages published in [ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30). The Suricat team repaired the band edges around 2625 MHz before combining S0 and S4. The existing S0 and S4 downloads are unchanged.
+
+| Band | First channel (MHz) | Last channel (MHz, rounded) |
+|---|---:|---:|
+| S1 | 1968.75 | 2842.896 |
+| S2 | 2187.50 | 3061.646 |
+| S3 | 2406.25 | 3280.396 |
 
 ### What else the wizard does
 
@@ -132,6 +140,8 @@ There are three tiers.
 | `test_bds_to_fits_integration.py`: render the real L BDS to FITS and compare the planes against the stored ones | `MBEAMS_BDS_PATH` | Legacy L BDS | a few seconds, <100 MB |
 | `test_group_integration.py`: baseline-group assembly on the real 2026 beams | `MBEAMS_MK2026_BDS_PATH`, `MBEAMS_MKE_BDS_PATH` | MdV-2026 MeerKAT and MeerKAT+ L BDSs | a few seconds |
 
+`test_spliced_s_band_inputs` in `tests/test_mdv_beams_to_bds.py` runs when the S1, S2 and S3 input zarrs are in the cache. It checks the channel grids and compares all 41 repaired planes across the three bands without requiring reference BDSs.
+
 The MdV-2026 products are not on the download mirrors yet. Stage their mean-beam zarrs with `scripts/stage_group_cache.py`, then construct `BeamWizard(band="L", group="MPM")` once (or call `mdv_beams_to_bds` directly) to build `<cache>/bds/MeerKAT_L_mdv2026.bds.zarr` and `<cache>/bds/MKE_L.bds.zarr`.
 
 The conversion and rendering tests write multi-GB stores through `tempfile`, so point `TMPDIR` at a disk with room if `/tmp` is small or RAM-backed. A full manual run looks like:
@@ -147,5 +157,5 @@ uv run pytest -rs        # -rs lists every skip with its reason
 
 Even with everything set, some tests always skip:
 
-- the S0–S4 conversion regressions: S0 and S4 have published inputs but no reference BDS, and S1–S3 have no inputs;
+- the S0–S4 conversion regressions, because there are no reference BDSs for those bands;
 - one `test_zarr_format.py` test, which applies only under the other zarr-python major.

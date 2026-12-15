@@ -3,8 +3,8 @@ type: reference
 title: Data model — MdV npz, BDS zarr, xradio zarr, eidos FITS
 description: The beam formats and their conversions — MdV .npz structure, the BDS zarr schema (jones/njones/stokes/nstokes/mueller/nmueller, fits_header, scalar attrs), the MM/MPM/MPMP baseline-group datasets, the xradio primary-beam schema, and the eidos-compatible FITS output.
 tags: [mdv, bds, xradio, fits, eidos, zarr, schema, data-model, katbeam, meerkat+, mke, baseline-groups, mueller]
-timestamp: 2026-12-04T14:47:58Z
-last_verified_commit: 18c32fa
+timestamp: 2026-12-15T09:06:11Z
+last_verified_commit: 2e07658
 ---
 
 # Data model — MdV npz, BDS zarr, xradio zarr, eidos FITS
@@ -344,8 +344,9 @@ block.
 
 `mdv_beams_to_bds` copies `PROVENANCE_ATTRS` — `telescope`, `antenna`,
 `band`, `source_file`, `source_doc` — from a zarr input's attrs onto the
-BDS. Keys absent from the input are not written, so a legacy BDS carries
-none of them. `_build_group_bds` reads `telescope` to verify it paired the
+BDS. Only keys present on the input are copied. The original legacy
+mean-beam zarrs carry `band`, and the derived S1–S3 stores carry all five
+keys. `_build_group_bds` reads `telescope` to verify it paired the
 right two stores; a BDS missing it **warns and proceeds** rather than
 failing, so hand-built and pre-2026 stores stay usable.
 
@@ -353,13 +354,30 @@ failing, so hand-built and pre-2026 stores stay usable.
 
 | generation | grid | channels | extent | products |
 |---|---|---|---|---|
-| legacy | 128 x 128 | 1024 | +-4 deg (L) | `MeerKAT_{U,L,S0,S4}` |
+| legacy | 128 x 128 | 1024 | +-4 deg (L), +-2 deg (S) | `MeerKAT_{U,L,S0,S1,S2,S3,S4}` |
 | MdV-2026 | 64 x 64 | 63 | +-2 deg (L) | `MeerKAT_L_mdv2026`, `MKE_L` |
 
 `group=None` (the default) resolves the legacy generation, unchanged.
 Asking for **any** group switches to MdV-2026, so all three groups are
 mutually consistent; the two generations are never mixed within one
 wizard.
+
+### Derived S1–S3 mean beams
+
+The RATT mirror at `https://ratt-public-data.s3.af-south-1.amazonaws.com/MeerKATbeams/`
+hosts the repaired `MeerKAT_S{1,2,3}_band_primary_beam.npz` files listed in
+[ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30#issuecomment-7649480769).
+For each Drive archive, take `beam[:, -1]` (`array_average`) in HH, HV, VH, VV
+order, use `freq_MHz * 1e6` for `chan` and `margin_deg` for both spatial
+axes. Store the complex64 values unchanged as
+`BEAM(corr, chan, l_beam, m_beam)` with `corr = [XX, XY, YX, YY]`.
+The input's `source_file` records the mirror URL.
+
+On the combined S0 and S4 grid, S1, S2 and S3 start at zero-based
+indices 256, 512 and 768. Each spans 1024 channels spaced by 875/1024 MHz.
+The 2625 MHz join lands at channel 768, 512 or 256 respectively.
+The Suricat team repaired S0 channels 1004–1023 and S4 channels 0–20 before
+splicing. The three windows therefore share the same 41 repaired planes.
 
 ### L band only
 
@@ -649,20 +667,21 @@ planes back against the store.
 
 ## BDS regression testing — coverage nuance
 
-`tests/test_mdv_beams_to_bds.py` (marker `integration`,
-`ALL_BANDS = ["U", "L", "S0", "S1", "S2", "S3", "S4"]`) converts input
+`tests/test_mdv_beams_to_bds.py` (marker `integration`, parametrised over
+`cache.SUPPORTED_BANDS`) converts input
 data fresh and compares against a reference BDS. It needs
 `MBEAMS_REFERENCE_BDS_<BAND>` env vars and the matching input zarr already
 in the cache at `cache.input_zarr_path(band)` (not `tests/data/`): the
 `tests/conftest.py` warm-up fetches L, and `cache.ensure_band_bds("U")`
-fetches U. Only U and L have reference BDSs; S0/S4 have published inputs
-but no reference, and S1/S2/S3 are not in `cache.SUPPORTED_BANDS`, so those
-five bands always skip. Verified on 2026-10-25: U and L pass (34 tests,
+fetches U. Only U and L have reference BDSs, so the reference comparisons
+skip for all five S bands. Separately, `test_spliced_s_band_inputs` checks
+the three cached S1–S3 frequency grids and the shared repaired planes
+without a reference BDS. Verified on 2026-10-25: U and L pass (34 tests,
 ~80 s, ~27 GB peak RAM, ~5.4 GB of `tempfile` scratch per band, so `TMPDIR`
 must point at a disk with room).
 
 This regression test's variable-parametrised checks
-(`tests/test_mdv_beams_to_bds.py:184`, `:191`) cover only
+(`tests/test_mdv_beams_to_bds.py:204`, `:211`) cover only
 `["jones", "njones", "stokes", "nstokes"]` — `mueller`/`nmueller` (added
 later, commit `2d6d0dc`) are **not** in this cross-reference suite.
 Mueller coverage instead comes from unit tests: `test_bds_to_xradio.py`
@@ -693,8 +712,8 @@ script — not the BDS `mueller` variable itself).
 - commit `2d6d0dc` ("feat(bds): add mueller term to bds")
 - commit `a4c8df7` ("fix: skip antenna selection for zarr input in
   mdv_beams_to_bds")
-- `tests/test_mdv_beams_to_bds.py` (`ALL_BANDS`, `MBEAMS_REFERENCE_BDS_*`,
-  jones/stokes-only parametrisation at `:184`, `:191`)
+- `tests/test_mdv_beams_to_bds.py` (`cache.SUPPORTED_BANDS`, `MBEAMS_REFERENCE_BDS_*`,
+  `test_spliced_s_band_inputs`, jones/stokes-only parametrisation at `:204`, `:211`)
 - `tests/test_bds_to_xradio.py`, `tests/test_beam_wizard.py`,
   `tests/test_bds_to_fits.py`, `tests/test_bds_to_fits_integration.py`,
   `tests/test_cab_outputs.py` (cab `prefix`/implicit-output contract),

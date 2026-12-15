@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-08T16:39:21Z
+timestamp: 2026-12-15T09:06:11Z
 ---
 
 # Wiki changelog
@@ -905,3 +905,10 @@ Docs only; no code changed.
   bullet gains a polkat entry: its default 1GC steps `SWPHV` and `ZEROF`
   do the same pure swap as PrepKAT and zero `RECEPTOR_ANGLE`, marked only
   by the flag version `after_swap_and_zero`. Keeps `668a43e`.
+
+## 2026-12-15 — S1–S3 array means (#73, verified at `2e07658`)
+
+- `design-decisions.md` D6 and D19 record separate downloads and frequency
+  ranges. `data-model.md` documents the repaired channels from
+  ratt-ru/suricat-beams#30 and the cached-input test. `literature.md`
+  distinguishes the measured S0 and S4 beams from the derived products.
