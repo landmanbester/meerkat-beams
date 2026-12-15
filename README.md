@@ -45,7 +45,29 @@ The image supplies the phase centre (its reference direction, which is also the 
 
 The image is optional. Without one, pass the pointing centre and times explicitly (`set_pointing_centre`, or `pointing_centre=` and `times=` on the methods that take them). When the image or model grid's phase centre is not the pointing centre, pass `phase_centre=` as well (or `pointing_centre=` to a wizard with an attached image, whose reference direction is the phase centre). Frequencies default to every BDS channel.
 
-Supported bands: `U`, `L`, `S0`, `S4`. There are no S1, S2 or S3 beams: neither the mean-beam mirror nor the SARAO archive has them. To use a BDS you built yourself, pass `bds_name=` instead of `band=`.
+Supported bands are `U`, `L`, `S0`, `S1`, `S2`, `S3` and `S4`. To use a BDS you built yourself, pass `bds_name=` instead of `band=`.
+
+Each S sub-band has its own download. For example, `BeamWizard(band="S2")` fetches only the S2 array mean. All five use the repaired array averages from [ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30). The Suricat team repaired 41 channels around 2625 MHz before combining S0 and S4 to produce S1–S3. They also replaced the first S0 beam plane with a copy of the second.
+
+| Band | First channel (MHz) | Last channel (MHz) |
+|---|---:|---:|
+| S0 | 1750.00 | 2624.1455078125 |
+| S1 | 1968.75 | 2842.8955078125 |
+| S2 | 2187.50 | 3061.6455078125 |
+| S3 | 2406.25 | 3280.3955078125 |
+| S4 | 2625.00 | 3499.1455078125 |
+
+Use `bw.freq_range` for the exact limits in Hz. With the default frequency policy, rounding the last channel up puts it outside the allowed range.
+
+`meerkat_beams.bands` names the band an observation used, so a pipeline can pick the beam from the data. `BAND_FREQ_RANGES_HZ` holds each band's nominal receiver passband. `identify_band(lo_hz, hi_hz, labels=..., edge_widths=...)` takes the lowest and highest channel frequencies of the whole spectral window. It returns the one band whose passband contains them. Receiver labels such as `UHF` or `S2-band` resolve windows in the overlap of two bands. Each edge channel's width allows for a regrid that moved it just outside its band. Ambiguous, conflicting or out-of-band input raises `ValueError`. The module uses only the standard library, so the lightweight install can import it. The passband is not the evaluable range of a beam product: check frequencies against `bw.freq_range` or `bw.check_freqs`.
+
+```python
+from meerkat_beams.bands import identify_band
+
+identify_band(1968.75e6, 2842.9e6)               # "S1"
+identify_band(2500e6, 2500e6, labels="S2-band")  # "S2"
+identify_band(950e6, 1000e6, labels=["UHF"])     # "U" (without the label, U and L both fit)
+```
 
 ### What else the wizard does
 
@@ -68,7 +90,7 @@ $MBEAMS_CACHE_DIR/  (or $XDG_CACHE_HOME/meerkat-beams, or ~/.cache/meerkat-beams
 └── bds/<product>.bds.zarr/     # BDS built from it locally, Blosc-compressed
 ```
 
-`<product>` is `MeerKAT_<BAND>` for the band codes, and `MeerKAT_L_mdv2026` or `MKE_L` for the 2026 products behind `group=`. Later constructions reuse the cached BDS, so to warm a band ahead of time, construct a wizard once.
+`<product>` is `MeerKAT_<BAND>` for the band codes, and `MeerKAT_L_mdv2026` or `MKE_L` for the 2026 products behind `group=`. The repaired S0 and S4 inputs and BDSs use `MeerKAT_S0_v2` and `MeerKAT_S4_v2` so the first request after upgrading bypasses any older copies. Later constructions reuse the cached BDS, so to warm a band ahead of time, construct a wizard once.
 
 **Concurrency:** the first-time download is not locked. Warm each band from a single process before fanning out.
 
@@ -132,6 +154,8 @@ There are three tiers.
 | `test_bds_to_fits_integration.py`: render the real L BDS to FITS and compare the planes against the stored ones | `MBEAMS_BDS_PATH` | Legacy L BDS | a few seconds, <100 MB |
 | `test_group_integration.py`: baseline-group assembly on the real 2026 beams | `MBEAMS_MK2026_BDS_PATH`, `MBEAMS_MKE_BDS_PATH` | MdV-2026 MeerKAT and MeerKAT+ L BDSs | a few seconds |
 
+`test_spliced_s_band_inputs` in `tests/test_mdv_beams_to_bds.py` runs when the S1, S2 and S3 input zarrs are in the cache. It checks the channel grids and compares all 41 repaired planes across the three bands without requiring reference BDSs. `test_repaired_s_band_edge` compares each cached S0 or S4 edge with S2 at the same frequencies and checks the first S0 plane against its neighbour.
+
 The MdV-2026 products are not on the download mirrors yet. Stage their mean-beam zarrs with `scripts/stage_group_cache.py`, then construct `BeamWizard(band="L", group="MPM")` once (or call `mdv_beams_to_bds` directly) to build `<cache>/bds/MeerKAT_L_mdv2026.bds.zarr` and `<cache>/bds/MKE_L.bds.zarr`.
 
 The conversion and rendering tests write multi-GB stores through `tempfile`, so point `TMPDIR` at a disk with room if `/tmp` is small or RAM-backed. A full manual run looks like:
@@ -147,5 +171,5 @@ uv run pytest -rs        # -rs lists every skip with its reason
 
 Even with everything set, some tests always skip:
 
-- the S0–S4 conversion regressions: S0 and S4 have published inputs but no reference BDS, and S1–S3 have no inputs;
+- the S0–S4 conversion regressions, because there are no reference BDSs for those bands;
 - one `test_zarr_format.py` test, which applies only under the other zarr-python major.

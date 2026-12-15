@@ -37,6 +37,7 @@ Maintenance rules:
 ```
 src/meerkat_beams/
 ├── utils.py                # shared: BeamWizard, Jones/Mueller algebra, group assembly, logging, zarr helpers
+├── bands.py                # nominal receiver passbands + identify_band (stdlib only)
 ├── cache.py                # on-demand download + BDS cache (keyed on product name)
 ├── katbeam_bds.py          # synthesize a BDS-shaped dataset from katbeam (analytic)
 ├── _resample.py            # numba kernel behind utils.beam_on_grid (imported lazily)

@@ -3,8 +3,8 @@ type: reference
 title: External sources — the MdV holography papers and EVLA Memo 219
 description: What de Villiers (2023), de Villiers & Cotton (2022) and EVLA Memo 219 say that bears on this package — the beam-plane axis signs, the Jones index order and Stokes definitions the BDS reproduces, measured beam properties per band (elongation, squint, TE21/TM11 modes, instrumental polarisation, dipole and indexer errors), the reference conditions of the published beams, and the MeerKAT archive's non-IAU receptor labelling, cross-hand-phase ambiguity and S-band reversed H dipole.
 tags: [literature, mdv, holography, polarisation, iau, receptors, stokes, squint, te21, evla-memo-219, conventions]
-timestamp: 2026-12-04T16:30:00Z
-last_verified_commit: 193dddb
+timestamp: 2026-12-15T09:06:11Z
+last_verified_commit: 2e07658
 ---
 
 # External sources — the MdV holography papers and EVLA Memo 219
@@ -97,8 +97,10 @@ the IAU one.
 
 **Bands.** UHF 544–1087 MHz, L 856–1711 MHz, S 1750–3499 MHz. S is split
 into five overlapping subbands for the correlator; only **S0** (1750–2624)
-and **S4** (2625–3499) are measured, which together cover S. That is why the
-products are `U`, `L`, `S0`, `S4`. The receivers meet specification over
+and **S4** (2625–3499) are measured, which together cover S. The original
+MdV products are `U`, `L`, `S0`, `S4`. The package also provides
+[derived S1–S3 mean beams](data-model.md#derived-s1s3-mean-beams) from those
+two S-band measurements. The receivers meet specification over
 about 85% of each band: UHF 580–1015 MHz, L 900–1670 MHz, S unspecified.
 Outside that, filter roll-off and EM effects degrade the data.
 

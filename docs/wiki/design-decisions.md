@@ -3,14 +3,14 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-12-08T13:00:00Z
-last_verified_commit: 668a43e
+timestamp: 2026-12-15T15:07:18Z
+last_verified_commit: 97a79f0
 ---
 
 # Design decisions, conventions, and recurring gotchas
 
 Context/Decision/Rationale/Consequences ledger for load-bearing choices in
-`meerkat-beams`. Entries are numbered D1–D22 and are not chronological;
+`meerkat-beams`. Entries are numbered D1–D23 and are not chronological;
 cite the entry ID plus its Source when referring to one of these decisions
 elsewhere.
 
@@ -180,15 +180,25 @@ construction.
 tarball from gdrive and converts it to a compressed BDS, caching both
 under `cache_root()` (`$MBEAMS_CACHE_DIR`, else
 `$XDG_CACHE_HOME/meerkat-beams`, else `~/.cache/meerkat-beams`) as
-`inputs/MeerKAT_<BAND>.zarr/` and `bds/MeerKAT_<BAND>.bds.zarr/`.
+`inputs/<key>.zarr/` and `bds/<key>.bds.zarr/`. For these bands the key is
+`MeerKAT_<BAND>` with the S0 and S4 exceptions below.
 Downloads and conversions land in a sibling `.partial` directory first and
 are atomically promoted (`os.replace`) on success; a stale `.partial` or
 stale download tarball from a killed process is cleared on the next call
 (`_clear_partials`). Supported bands are exactly the keys of
-`BAND_GDRIVE_IDS` — `U`, `L`, `S0`, `S4` (S1/S2/S3 have no published
-gdrive ID; request those explicitly via `bds_name=` instead of
-`band=`). Concurrent first-time downloads of the same band from multiple
+`BAND_GDRIVE_IDS` — `U`, `L`, `S0`, `S1`, `S2`, `S3`, `S4`.
+Concurrent first-time downloads of the same band from multiple
 processes are **not** guarded — warm the cache from a single process.
+
+For #73 we published a separate mean-beam archive for each of S1–S3.
+This keeps a cold cache to one download and one conversion per requested
+band. All five S-band means use the repaired products from
+[ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30).
+We replaced S0 and S4 in place on Drive, preserving their IDs and archive
+layouts. A cached BDS bypasses the download, and a cached input can rebuild
+the old BDS. So `_cache_key` gives **both** layers new names for just these
+two products (`MeerKAT_S0_v2`, `MeerKAT_S4_v2`). Older copies remain on disk.
+See [data-model.md](data-model.md) for channel selection and provenance.
 
 **Consequences:** A second consumer of `cache.cache_root()` is the
 beam-orientation validation tooling's calibrator-MS cache
@@ -196,14 +206,17 @@ beam-orientation validation tooling's calibrator-MS cache
 unlocked, single-process download posture. Any new "supported bands" work
 must update `BAND_GDRIVE_IDS`, not a separate hardcoded list — code that
 special-cases band names elsewhere risks drifting from this registry.
+The nominal passbands in `bands.BAND_FREQ_RANGES_HZ` follow the same
+registry; a unit test fails if their keys differ (D23).
 
-**Source:** `cache.py:29-35` (`BAND_GDRIVE_IDS`/`SUPPORTED_BANDS`),
+**Source:** `cache.py:29-39` (`BAND_GDRIVE_IDS`/`SUPPORTED_BANDS`),
 `cache.py:1-21` (module docstring: cache layout, resolution order,
-concurrency posture), `cache.py:103-107` (`ensure_band_bds`);
+concurrency posture), `cache.py` (`_cache_key`, `ensure_band_bds`);
 `test_beam_wizard_band_routes_through_cache` (`tests/test_beam_wizard.py`),
 `test_registry_contains_expected_bands`,
 `test_ensure_band_bds_rejects_unknown_band`,
-`test_ensure_band_bds_clears_stale_partials` (`tests/test_cache.py`).
+`test_ensure_band_bds_clears_stale_partials`,
+`test_repaired_band_bypasses_old_input_and_bds` (`tests/test_cache.py`).
 
 ## D7 — hip-cargo three-layer + cab round-trip discipline
 
@@ -910,14 +923,17 @@ drops the cached core module so the wrapper's import re-runs the guard); `.githu
 ## D19 — Frequency extrapolation is opt-in λ/D scaling within one channel
 
 **Context.** `interpolate_beam` refuses any frequency outside the BDS `FREQ`
-axis, but no MdV product reaches its receiver band edges. MS channels and BDS
-planes are both labelled `856 + k·Δ` for L band (receiver band `[856, 1712)`
-MHz; the centre frequency 1284 MHz falls on channel `n/2`), and the same
-convention holds for every product:
+axis. Every MdV product stops short of its upper band edge. MS channels and BDS
+planes are both labelled `856 + k·Δ` for L band. Channel centres fall in
+`[856, 1712)` MHz with 1284 MHz on channel `n/2`. D23 uses the closed nominal
+passband `[856, 1712]` MHz to identify a receiver. The table rounds to the nearest kHz.
+Use `bw.freq_range` for the exact limits in Hz, since rounding up can put
+the last frequency outside the default range.
 
 | product | range (MHz) | spacing (MHz) | short of receiver band |
 |---|---|---|---|
 | legacy U / L / S0 / S4 | 544.000–1087.469 / 856.000–1711.164 / 1750.000–2624.146 / 2625.000–3499.146 | 0.531 / 0.836 / 0.854 / 0.854 | top only, < 1 channel |
+| derived S1 / S2 / S3 | 1968.750–2842.896 / 2187.500–3061.646 / 2406.250–3280.396 | 0.854 | top only, < 1 channel |
 | MdV-2026 L (MeerKAT, MKE) | 869.375–1698.625 | 13.375 | 1 channel each end |
 | MdV-2026 S0 / S4 / MKE S3 | 1763.672–2611.328 / 2638.672–3486.328 / 2419.922–3267.578 | 13.672 | 1 channel each end |
 
@@ -1299,3 +1315,58 @@ bite there.
 `src/meerkat_beams/_resample.py`, `tests/test_beam_on_grid.py`
 (`test_concurrent_callers_do_not_abort`),
 `scripts/beam_on_grid_accuracy.py`, `pyproject.toml` (`[full]`), issue #57.
+
+## D23 — Band identification lives here, from nominal passbands
+
+**Context.** ratt-ru/pfb-imaging#449 added `--beam-model auto`, which picks the beam
+for each spectral window. Its first version kept the MeerKAT passbands and
+the matching rules in pfb-imaging. It split the bands into those with a beam
+(U, L, S0, S4) and S1–S3, which it refused. #75 published S1–S3 beams, so that
+copy was stale before it merged. D6 already warned that band names
+special-cased outside this package drift from the registry.
+
+**Decision.** `meerkat_beams.bands` holds `BAND_FREQ_RANGES_HZ`, the nominal
+receiver passband of every band in `cache.SUPPORTED_BANDS`, and
+`identify_band(lo_hz, hi_hz, *, labels=(), edge_widths=(0, 0))`. The caller
+passes the extent of the whole spectral window, its receiver labels and the
+widths of its two edge channels. The function returns one band or raises
+`ValueError`:
+- a band wins when its closed passband contains the window;
+- a single string counts as one label, so `"S2-band"` names S2 and the
+  letters in `"unknown"` or `"cal"` cannot select U or L.
+- labels are normalised by `normalise_band_label` (case, a `-band` suffix,
+  `UHF` → `U`); labels that name no band, such as `spw0`, are ignored;
+  two different named bands conflict;
+- a label selects among overlapping bands but must contain the window;
+- when no band, or not the labelled one, contains the window, each edge may
+  move inwards by its own channel's absolute width; a non-finite width allows
+  nothing;
+- several candidates and no label is ambiguous.
+
+The S-band passbands are the five tunings, 875 MHz wide from 1750 MHz in
+218.75 MHz steps. The sources are SARAO's MeerKAT instrument table and
+Table A1 of the S-band paper, as cited by ratt-ru/pfb-imaging#449.
+
+**Rationale.**
+- *Passband, not product range.* A beam product's frequency grid stops up to
+  one channel short of its band (D19) and the MdV-2026 grids stop further in.
+  Matching on the product grid would reject full-band windows. Identification
+  uses the receiver passband; `BeamWizard.check_freqs` then checks the
+  frequencies actually used against the product.
+- *Plain numbers in, no Measurement Set.* Reading the window, its labels and
+  its channel widths is the caller's job, which differs between MSv2 and MSv4.
+  The function takes floats and strings, so the S-band overlaps are unit
+  tested here without data.
+- *Standard library only.* The lightweight install can import the module.
+- *Whole window.* A frequency selection can fall inside the U/L overlap or
+  the S-band overlaps. Only the full window identifies the tuning.
+
+**Consequences.**
+- A new band needs an entry in both `BAND_GDRIVE_IDS` and
+  `BAND_FREQ_RANGES_HZ`; `test_every_supported_band_has_a_passband_and_no_other`
+  enforces it.
+- A narrow, unlabelled window between 2406.25 and 2625 MHz fits S0–S3 and
+  raises. The caller must supply a label or an explicit band.
+- A plain `S` label names no single tuning and is ignored.
+
+**Source:** `bands.py`; `tests/test_bands.py`.

@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-08T16:39:21Z
+timestamp: 2026-12-15T15:07:18Z
 ---
 
 # Wiki changelog
@@ -905,3 +905,33 @@ Docs only; no code changed.
   bullet gains a polkat entry: its default 1GC steps `SWPHV` and `ZEROF`
   do the same pure swap as PrepKAT and zero `RECEPTOR_ANGLE`, marked only
   by the flag version `after_swap_and_zero`. Keeps `668a43e`.
+
+## 2026-12-15 — S1–S3 array means (#73, verified at `2e07658`)
+
+- `design-decisions.md` D6 and D19 record separate downloads and frequency
+  ranges. `data-model.md` documents the repaired channels from
+  ratt-ru/suricat-beams#30 and the cached-input test. `literature.md`
+  distinguishes the measured S0 and S4 beams from the derived products.
+- D19 flags the rounded frequencies after review. The README gives the
+  exact S1–S3 channel centres so the default frequency guard accepts them.
+- `data-model.md` records the independent HH sample at the splice, verified
+  at `a3919dd`.
+
+## 2026-12-15 — band identification (verified at `9762522`)
+
+- `design-decisions.md` gains D23: `bands.BAND_FREQ_RANGES_HZ` and
+  `identify_band` move here from ratt-ru/pfb-imaging#449, since S1–S3 now have beams
+  and the downstream copy refused them. D6 notes that the passbands follow
+  the band registry. Re-stamped `9762522`.
+
+## 2026-12-15 — single receiver labels (verified at `94a24c4`)
+
+- D23 records that `identify_band` treats a string as one label. This keeps
+  free text from selecting a receiver by a single letter in the U/L overlap.
+
+## 2026-12-15 — repaired S0 and S4 downloads (#75, verified at `97a79f0`)
+
+- D6 records the two revised cache keys. D19 distinguishes sampled channel
+  centres from the nominal passbands in D23.
+- `data-model.md` records the repaired edges, S0 channel 0 and the regression
+  checks against the overlapping S2 beam.

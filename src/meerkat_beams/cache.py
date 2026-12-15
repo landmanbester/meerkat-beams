@@ -4,11 +4,11 @@ built from them.
 
 The cache lives under ``cache_root()``:
 
-    <root>/inputs/<product>.zarr/       # mean-beam zarr from gdrive
-    <root>/bds/<product>.bds.zarr/      # compressed BDS, built locally
+    <root>/inputs/<key>.zarr/       # mean-beam zarr from gdrive
+    <root>/bds/<key>.bds.zarr/      # compressed BDS, built locally
 
-where <product> is MeerKAT_<BAND> for the legacy bands, or one of the
-MdV-2026 products (MeerKAT_L_mdv2026, MKE_L) used by the baseline groups.
+The key is the product name (MeerKAT_<BAND>, MeerKAT_L_mdv2026 or MKE_L)
+with a revision suffix for products replaced in place.
 
 Cache root resolution:
 
@@ -29,7 +29,11 @@ from pathlib import Path
 BAND_GDRIVE_IDS: dict[str, str] = {
     "U": "105JWCFo4R-Qo6wHCCkhPm7ZhOSlUaoPx",
     "L": "1dAVD5sE-9fL1kGTjlpaXtI1lOBHJH19K",
+    # Array averages from the repaired products in ratt-ru/suricat-beams#30.
     "S0": "1UN5slkHYfXD_MGUZaKFH-UBalgqiepfP",
+    "S1": "1Hmy4JxyVWuK3Muh4Ebl0DxAyoSElHsZ4",
+    "S2": "1NcjQpIL-vYML7hxKH03t7kJYoWouH9vY",
+    "S3": "1f0kcC-LiudU25ZwohYetejVgoWtO_18D",
     "S4": "1-8eg7cCZO4HwTdXW5F55ftmJPOSj3qFV",
 }
 SUPPORTED_BANDS: tuple[str, ...] = tuple(BAND_GDRIVE_IDS.keys())
@@ -84,12 +88,18 @@ def product_gdrive_id(product: str) -> str:
     raise ValueError(f"unknown beam product {product!r}; known products are {', '.join(known)}")
 
 
+def _cache_key(product: str) -> str:
+    # S0 and S4 were repaired in place on Drive. Bypass both old cache
+    # entries while preserving the product names inside the tarballs.
+    return f"{product}_v2" if product in ("MeerKAT_S0", "MeerKAT_S4") else product
+
+
 def input_zarr_path_for_product(product: str) -> Path:
-    return cache_root() / "inputs" / f"{product}.zarr"
+    return cache_root() / "inputs" / f"{_cache_key(product)}.zarr"
 
 
 def bds_path_for_product(product: str) -> Path:
-    return cache_root() / "bds" / f"{product}.bds.zarr"
+    return cache_root() / "bds" / f"{_cache_key(product)}.bds.zarr"
 
 
 def input_zarr_path(band: str) -> Path:
@@ -164,11 +174,11 @@ def _download_and_extract(product: str) -> None:
     inp.parent.mkdir(parents=True, exist_ok=True)
     partial.mkdir(parents=True, exist_ok=True)
 
-    tarball = partial.parent / f"{product}.zarr.tgz"
+    tarball = inp.with_suffix(".zarr.tgz")
     gid = product_gdrive_id(product)
     try:
         try:
-            log.info(f"downloading {product}.zarr.tgz from gdrive id {gid}")
+            log.info(f"downloading {tarball.name} from gdrive id {gid}")
             _gdown_download(id=gid, output=str(tarball), quiet=False)
         except ImportError as e:
             raise ImportError(
@@ -228,7 +238,7 @@ def _clear_partials(product: str) -> None:
             log.warning(f"removing stale partial cache dir {p}")
             shutil.rmtree(p, ignore_errors=True)
 
-    tarball = input_zarr_path_for_product(product).parent / f"{product}.zarr.tgz"
+    tarball = input_zarr_path_for_product(product).with_suffix(".zarr.tgz")
     if tarball.exists():
         log.warning(f"removing stale download tarball {tarball}")
         tarball.unlink()
