@@ -49,11 +49,13 @@ Supported bands are `U`, `L`, `S0`, `S1`, `S2`, `S3` and `S4`. To use a BDS you 
 
 Each S sub-band has its own download. For example, `BeamWizard(band="S2")` fetches only the S2 array mean. S1–S3 use the array averages published in [ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30). The Suricat team repaired the band edges around 2625 MHz before combining S0 and S4. The existing S0 and S4 downloads are unchanged.
 
-| Band | First channel (MHz) | Last channel (MHz, rounded) |
+| Band | First channel (MHz) | Last channel (MHz) |
 |---|---:|---:|
-| S1 | 1968.75 | 2842.896 |
-| S2 | 2187.50 | 3061.646 |
-| S3 | 2406.25 | 3280.396 |
+| S1 | 1968.75 | 2842.8955078125 |
+| S2 | 2187.50 | 3061.6455078125 |
+| S3 | 2406.25 | 3280.3955078125 |
+
+Use `bw.freq_range` for the exact limits in Hz. With the default frequency policy, rounding the last channel up puts it outside the allowed range.
 
 ### What else the wizard does
 

@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-15T09:06:11Z
+timestamp: 2026-12-15T10:29:17Z
 ---
 
 # Wiki changelog
@@ -912,3 +912,7 @@ Docs only; no code changed.
   ranges. `data-model.md` documents the repaired channels from
   ratt-ru/suricat-beams#30 and the cached-input test. `literature.md`
   distinguishes the measured S0 and S4 beams from the derived products.
+- D19 flags the rounded frequencies after review. The README gives the
+  exact S1–S3 channel centres so the default frequency guard accepts them.
+- `data-model.md` records the independent HH sample at the splice, verified
+  at `a3919dd`.

@@ -3,7 +3,7 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-12-15T09:06:11Z
+timestamp: 2026-12-15T10:27:29Z
 last_verified_commit: 2e07658
 ---
 
@@ -921,7 +921,9 @@ drops the cached core module so the wrapper's import re-runs the guard); `.githu
 axis, but no MdV product reaches its receiver band edges. MS channels and BDS
 planes are both labelled `856 + k·Δ` for L band (receiver band `[856, 1712)`
 MHz; the centre frequency 1284 MHz falls on channel `n/2`), and the same
-convention holds for every product:
+convention holds for every product. The table rounds to the nearest kHz.
+Use `bw.freq_range` for the exact limits in Hz, since rounding up can put
+the last frequency outside the default range.
 
 | product | range (MHz) | spacing (MHz) | short of receiver band |
 |---|---|---|---|

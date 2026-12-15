@@ -3,8 +3,8 @@ type: reference
 title: Data model — MdV npz, BDS zarr, xradio zarr, eidos FITS
 description: The beam formats and their conversions — MdV .npz structure, the BDS zarr schema (jones/njones/stokes/nstokes/mueller/nmueller, fits_header, scalar attrs), the MM/MPM/MPMP baseline-group datasets, the xradio primary-beam schema, and the eidos-compatible FITS output.
 tags: [mdv, bds, xradio, fits, eidos, zarr, schema, data-model, katbeam, meerkat+, mke, baseline-groups, mueller]
-timestamp: 2026-12-15T09:06:11Z
-last_verified_commit: 2e07658
+timestamp: 2026-12-15T10:29:17Z
+last_verified_commit: a3919dd
 ---
 
 # Data model — MdV npz, BDS zarr, xradio zarr, eidos FITS
@@ -676,12 +676,14 @@ in the cache at `cache.input_zarr_path(band)` (not `tests/data/`): the
 fetches U. Only U and L have reference BDSs, so the reference comparisons
 skip for all five S bands. Separately, `test_spliced_s_band_inputs` checks
 the three cached S1–S3 frequency grids and the shared repaired planes
-without a reference BDS. Verified on 2026-10-25: U and L pass (34 tests,
+without a reference BDS. It checks raw on-axis HH at 2625 MHz against
+the Suricat `array_average` sample so three identical unrepaired splices
+cannot pass. Verified on 2026-10-25: U and L pass (34 tests,
 ~80 s, ~27 GB peak RAM, ~5.4 GB of `tempfile` scratch per band, so `TMPDIR`
 must point at a disk with room).
 
 This regression test's variable-parametrised checks
-(`tests/test_mdv_beams_to_bds.py:204`, `:211`) cover only
+(`tests/test_mdv_beams_to_bds.py:207`, `:214`) cover only
 `["jones", "njones", "stokes", "nstokes"]` — `mueller`/`nmueller` (added
 later, commit `2d6d0dc`) are **not** in this cross-reference suite.
 Mueller coverage instead comes from unit tests: `test_bds_to_xradio.py`
@@ -713,7 +715,7 @@ script — not the BDS `mueller` variable itself).
 - commit `a4c8df7` ("fix: skip antenna selection for zarr input in
   mdv_beams_to_bds")
 - `tests/test_mdv_beams_to_bds.py` (`cache.SUPPORTED_BANDS`, `MBEAMS_REFERENCE_BDS_*`,
-  `test_spliced_s_band_inputs`, jones/stokes-only parametrisation at `:204`, `:211`)
+  `test_spliced_s_band_inputs`, jones/stokes-only parametrisation at `:207`, `:214`)
 - `tests/test_bds_to_xradio.py`, `tests/test_beam_wizard.py`,
   `tests/test_bds_to_fits.py`, `tests/test_bds_to_fits_integration.py`,
   `tests/test_cab_outputs.py` (cab `prefix`/implicit-output contract),
