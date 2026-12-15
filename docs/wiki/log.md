@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-15T14:30:00Z
+timestamp: 2026-12-15T14:43:44Z
 ---
 
 # Wiki changelog
@@ -920,6 +920,11 @@ Docs only; no code changed.
 ## 2026-12-15 — band identification (verified at `9762522`)
 
 - `design-decisions.md` gains D23: `bands.BAND_FREQ_RANGES_HZ` and
-  `identify_band` move here from pfb-imaging#449, since S1–S3 now have beams
+  `identify_band` move here from ratt-ru/pfb-imaging#449, since S1–S3 now have beams
   and the downstream copy refused them. D6 notes that the passbands follow
   the band registry. Re-stamped `9762522`.
+
+## 2026-12-15 — single receiver labels (verified at `94a24c4`)
+
+- D23 records that `identify_band` treats a string as one label. This keeps
+  free text from selecting a receiver by a single letter in the U/L overlap.

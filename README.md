@@ -62,8 +62,9 @@ Use `bw.freq_range` for the exact limits in Hz. With the default frequency polic
 ```python
 from meerkat_beams.bands import identify_band
 
-identify_band(1968.75e6, 2842.9e6)              # "S1"
-identify_band(950e6, 1000e6, labels=["UHF"])    # "U"; without the label, U and L both fit
+identify_band(1968.75e6, 2842.9e6)               # "S1"
+identify_band(2500e6, 2500e6, labels="S2-band")  # "S2"
+identify_band(950e6, 1000e6, labels=["UHF"])     # "U" (without the label, U and L both fit)
 ```
 
 ### What else the wizard does

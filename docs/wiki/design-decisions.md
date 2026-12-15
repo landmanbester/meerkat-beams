@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-12-15T14:30:00Z
-last_verified_commit: 9762522
+timestamp: 2026-12-15T14:43:44Z
+last_verified_commit: 94a24c4
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -1315,7 +1315,7 @@ bite there.
 
 ## D23 — Band identification lives here, from nominal passbands
 
-**Context.** pfb-imaging#449 added `--beam-model auto`, which picks the beam
+**Context.** ratt-ru/pfb-imaging#449 added `--beam-model auto`, which picks the beam
 for each spectral window. Its first version kept the MeerKAT passbands and
 the matching rules in pfb-imaging. It split the bands into those with a beam
 (U, L, S0, S4) and S1–S3, which it refused. #75 published S1–S3 beams, so that
@@ -1329,6 +1329,8 @@ passes the extent of the whole spectral window, its receiver labels and the
 widths of its two edge channels. The function returns one band or raises
 `ValueError`:
 - a band wins when its closed passband contains the window;
+- a single string counts as one label, so `"S2-band"` names S2 and the
+  letters in `"unknown"` or `"cal"` cannot select U or L.
 - labels are normalised by `normalise_band_label` (case, a `-band` suffix,
   `UHF` → `U`); labels that name no band, such as `spw0`, are ignored;
   two different named bands conflict;
@@ -1340,7 +1342,7 @@ widths of its two edge channels. The function returns one band or raises
 
 The S-band passbands are the five tunings, 875 MHz wide from 1750 MHz in
 218.75 MHz steps. The sources are SARAO's MeerKAT instrument table and
-Table A1 of the S-band paper, as cited by pfb-imaging#449.
+Table A1 of the S-band paper, as cited by ratt-ru/pfb-imaging#449.
 
 **Rationale.**
 - *Passband, not product range.* A beam product's frequency grid stops up to
