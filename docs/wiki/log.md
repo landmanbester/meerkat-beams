@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-15T10:29:17Z
+timestamp: 2026-12-15T14:30:00Z
 ---
 
 # Wiki changelog
@@ -916,3 +916,10 @@ Docs only; no code changed.
   exact S1–S3 channel centres so the default frequency guard accepts them.
 - `data-model.md` records the independent HH sample at the splice, verified
   at `a3919dd`.
+
+## 2026-12-15 — band identification (verified at `9762522`)
+
+- `design-decisions.md` gains D23: `bands.BAND_FREQ_RANGES_HZ` and
+  `identify_band` move here from pfb-imaging#449, since S1–S3 now have beams
+  and the downstream copy refused them. D6 notes that the passbands follow
+  the band registry. Re-stamped `9762522`.

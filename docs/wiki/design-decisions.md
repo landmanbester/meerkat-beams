@@ -3,14 +3,14 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-12-15T10:27:29Z
-last_verified_commit: 2e07658
+timestamp: 2026-12-15T14:30:00Z
+last_verified_commit: 9762522
 ---
 
 # Design decisions, conventions, and recurring gotchas
 
 Context/Decision/Rationale/Consequences ledger for load-bearing choices in
-`meerkat-beams`. Entries are numbered D1–D22 and are not chronological;
+`meerkat-beams`. Entries are numbered D1–D23 and are not chronological;
 cite the entry ID plus its Source when referring to one of these decisions
 elsewhere.
 
@@ -204,6 +204,8 @@ beam-orientation validation tooling's calibrator-MS cache
 unlocked, single-process download posture. Any new "supported bands" work
 must update `BAND_GDRIVE_IDS`, not a separate hardcoded list — code that
 special-cases band names elsewhere risks drifting from this registry.
+The nominal passbands in `bands.BAND_FREQ_RANGES_HZ` follow the same
+registry; a unit test fails if their keys differ (D23).
 
 **Source:** `cache.py:29-39` (`BAND_GDRIVE_IDS`/`SUPPORTED_BANDS`),
 `cache.py:1-21` (module docstring: cache layout, resolution order,
@@ -1310,3 +1312,56 @@ bite there.
 `src/meerkat_beams/_resample.py`, `tests/test_beam_on_grid.py`
 (`test_concurrent_callers_do_not_abort`),
 `scripts/beam_on_grid_accuracy.py`, `pyproject.toml` (`[full]`), issue #57.
+
+## D23 — Band identification lives here, from nominal passbands
+
+**Context.** pfb-imaging#449 added `--beam-model auto`, which picks the beam
+for each spectral window. Its first version kept the MeerKAT passbands and
+the matching rules in pfb-imaging. It split the bands into those with a beam
+(U, L, S0, S4) and S1–S3, which it refused. #75 published S1–S3 beams, so that
+copy was stale before it merged. D6 already warned that band names
+special-cased outside this package drift from the registry.
+
+**Decision.** `meerkat_beams.bands` holds `BAND_FREQ_RANGES_HZ`, the nominal
+receiver passband of every band in `cache.SUPPORTED_BANDS`, and
+`identify_band(lo_hz, hi_hz, *, labels=(), edge_widths=(0, 0))`. The caller
+passes the extent of the whole spectral window, its receiver labels and the
+widths of its two edge channels. The function returns one band or raises
+`ValueError`:
+- a band wins when its closed passband contains the window;
+- labels are normalised by `normalise_band_label` (case, a `-band` suffix,
+  `UHF` → `U`); labels that name no band, such as `spw0`, are ignored;
+  two different named bands conflict;
+- a label selects among overlapping bands but must contain the window;
+- when no band, or not the labelled one, contains the window, each edge may
+  move inwards by its own channel's absolute width; a non-finite width allows
+  nothing;
+- several candidates and no label is ambiguous.
+
+The S-band passbands are the five tunings, 875 MHz wide from 1750 MHz in
+218.75 MHz steps. The sources are SARAO's MeerKAT instrument table and
+Table A1 of the S-band paper, as cited by pfb-imaging#449.
+
+**Rationale.**
+- *Passband, not product range.* A beam product's frequency grid stops up to
+  one channel short of its band (D19) and the MdV-2026 grids stop further in.
+  Matching on the product grid would reject full-band windows. Identification
+  uses the receiver passband; `BeamWizard.check_freqs` then checks the
+  frequencies actually used against the product.
+- *Plain numbers in, no Measurement Set.* Reading the window, its labels and
+  its channel widths is the caller's job, which differs between MSv2 and MSv4.
+  The function takes floats and strings, so the S-band overlaps are unit
+  tested here without data.
+- *Standard library only.* The lightweight install can import the module.
+- *Whole window.* A frequency selection can fall inside the U/L overlap or
+  the S-band overlaps. Only the full window identifies the tuning.
+
+**Consequences.**
+- A new band needs an entry in both `BAND_GDRIVE_IDS` and
+  `BAND_FREQ_RANGES_HZ`; `test_every_supported_band_has_a_passband_and_no_other`
+  enforces it.
+- A narrow, unlabelled window between 2406.25 and 2625 MHz fits S0–S3 and
+  raises. The caller must supply a label or an explicit band.
+- A plain `S` label names no single tuning and is ignored.
+
+**Source:** `bands.py`; `tests/test_bands.py`.
