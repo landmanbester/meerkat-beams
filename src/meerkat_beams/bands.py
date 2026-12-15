@@ -78,7 +78,8 @@ def identify_band(
     Args:
         lo_hz: lowest channel frequency in Hz.
         hi_hz: highest channel frequency in Hz.
-        labels: receiver labels; those that name no band are ignored.
+        labels: one receiver name as a string or an iterable of labels.
+            Labels that name no band are ignored.
         edge_widths: the lowest and highest channels' widths in Hz.
 
     Returns:
@@ -94,6 +95,8 @@ def identify_band(
         raise ValueError(f"band identification needs finite channel frequencies, got {lo_hz!r} to {hi_hz!r} Hz")
     if lo > hi:
         raise ValueError(f"lowest frequency {lo:g} Hz exceeds highest {hi:g} Hz")
+    if isinstance(labels, str):
+        labels = (labels,)
     named = {band for band in map(normalise_band_label, labels) if band is not None}
     if len(named) > 1:
         raise ValueError(f"conflicting receiver labels {sorted(named)}")

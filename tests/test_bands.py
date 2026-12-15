@@ -73,6 +73,12 @@ def test_matching_bands_uses_closed_passbands_in_registry_order():
         (950, 1000, ("L",), "L"),
         (2500, 2500, ("S2-band",), "S2"),
         (2900, 2900, ("S4",), "S4"),
+        # A single string names one receiver. Individual letters in free text
+        # must never disambiguate the U/L overlap.
+        (2500, 2500, "S2-band", "S2"),
+        (950, 1000, "unknown", "matching bands: U, L"),
+        (950, 1000, "cal", "matching bands: U, L"),
+        (2406.25, 3280, "S2", "names S2"),
         # Uninformative labels are ignored, and an agreeing pair is accepted.
         (950, 1000, ("spw0", "L-band", "L"), "L"),
         # Overlaps without a label, or windows wider than any band.
