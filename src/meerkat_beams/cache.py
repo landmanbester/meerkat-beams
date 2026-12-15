@@ -30,6 +30,10 @@ BAND_GDRIVE_IDS: dict[str, str] = {
     "U": "105JWCFo4R-Qo6wHCCkhPm7ZhOSlUaoPx",
     "L": "1dAVD5sE-9fL1kGTjlpaXtI1lOBHJH19K",
     "S0": "1UN5slkHYfXD_MGUZaKFH-UBalgqiepfP",
+    # Array averages from the repaired, spliced products in ratt-ru/suricat-beams#30.
+    "S1": "1Hmy4JxyVWuK3Muh4Ebl0DxAyoSElHsZ4",
+    "S2": "1NcjQpIL-vYML7hxKH03t7kJYoWouH9vY",
+    "S3": "1f0kcC-LiudU25ZwohYetejVgoWtO_18D",
     "S4": "1-8eg7cCZO4HwTdXW5F55ftmJPOSj3qFV",
 }
 SUPPORTED_BANDS: tuple[str, ...] = tuple(BAND_GDRIVE_IDS.keys())

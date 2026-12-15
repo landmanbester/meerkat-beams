@@ -21,9 +21,11 @@ def test_supported_bands_matches_registry():
 
 @pytest.mark.unit
 def test_registry_contains_expected_bands():
-    assert set(cache.BAND_GDRIVE_IDS) == {"U", "L", "S0", "S4"}
+    assert set(cache.BAND_GDRIVE_IDS) == {"U", "L", "S0", "S1", "S2", "S3", "S4"}
+    assert len(set(cache.BAND_GDRIVE_IDS.values())) == len(cache.SUPPORTED_BANDS)
     for band, gid in cache.BAND_GDRIVE_IDS.items():
         assert isinstance(gid, str) and gid, f"empty gdrive id for {band}"
+        assert gid != cache.PLACEHOLDER_GDRIVE_ID, f"unpublished band {band}"
 
 
 @pytest.mark.unit
@@ -169,16 +171,18 @@ def _make_fake_tarball(tar_path: Path, member_name: str):
 
 
 @pytest.mark.unit
-def test_download_and_extract_writes_atomic(tmp_path, monkeypatch):
+@pytest.mark.parametrize("band", cache.SUPPORTED_BANDS)
+def test_download_and_extract_writes_atomic(tmp_path, monkeypatch, band):
     monkeypatch.setenv("MBEAMS_CACHE_DIR", str(tmp_path))
 
     def fake_gdown_download(id, output, quiet):  # noqa: A002
-        _make_fake_tarball(Path(output), "MeerKAT_U.zarr")
+        assert id == cache.BAND_GDRIVE_IDS[band]
+        _make_fake_tarball(Path(output), f"MeerKAT_{band}.zarr")
 
     monkeypatch.setattr(cache, "_gdown_download", fake_gdown_download)
-    cache._download_and_extract("MeerKAT_U")
+    cache._download_and_extract(f"MeerKAT_{band}")
 
-    inp = cache.input_zarr_path("U")
+    inp = cache.input_zarr_path(band)
     assert inp.is_dir()
     assert (inp / ".zgroup").exists()
     assert not cache._partial(inp).exists()

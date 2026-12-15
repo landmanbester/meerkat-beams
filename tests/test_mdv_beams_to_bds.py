@@ -11,7 +11,8 @@ Reference BDS paths are read from environment variables:
     MBEAMS_REFERENCE_BDS_S0  - S0 sub-band
     ... (S1-S4 follow the same pattern)
 
-Tests skip when the env var is not set or the input data is missing.
+Reference tests skip when the env var is not set or the input data is missing.
+The S1–S3 splice check only needs the three cached inputs.
 """
 
 import os
@@ -24,9 +25,7 @@ import pytest
 import xarray
 
 from meerkat_beams import cache
-
-# Bands to test -- add new bands here as data becomes available
-ALL_BANDS = ["U", "L", "S0", "S1", "S2", "S3", "S4"]
+from meerkat_beams.utils import require_zarr_xarray_compat
 
 # Tolerance for floating-point comparisons
 ATOL = 1e-6
@@ -45,8 +44,6 @@ def _ref_bds_path(band: str) -> str | None:
 
 def _input_zarr_path(band: str) -> Path | None:
     """Return the cached input zarr path, or None if absent."""
-    if band not in cache.SUPPORTED_BANDS:
-        return None
     p = cache.input_zarr_path(band)
     return p if p.exists() else None
 
@@ -69,7 +66,7 @@ def _run_conversion(input_zarr: Path, output_dir: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(params=ALL_BANDS, scope="session")
+@pytest.fixture(params=cache.SUPPORTED_BANDS, scope="session")
 def bds_pair(request):
     """
     For each band, run the conversion and yield (new_ds, ref_ds, band).
@@ -99,6 +96,29 @@ def bds_pair(request):
 # ---------------------------------------------------------------------------
 # Tests: coordinates and attributes
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+def test_spliced_s_band_inputs():
+    """All three frequency windows must carry the same repaired Jones planes around 2625 MHz."""
+    reference = None
+    for band, start_mhz in (("S1", 1968.75), ("S2", 2187.5), ("S3", 2406.25)):
+        path = _input_zarr_path(band)
+        if path is None:
+            pytest.skip(f"Input zarr for band {band} not in the meerkat-beams cache")
+        require_zarr_xarray_compat()
+        with xarray.open_zarr(path, chunks=None) as ds:
+            assert ds.attrs["band"] == band
+            np.testing.assert_array_equal(ds.chan.values, start_mhz * 1e6 + np.arange(1024) * (875e6 / 1024))
+            # S0 channels 1004–1023 and S4 channels 0–20 (ratt-ru/suricat-beams#30).
+            join = ds.indexes["chan"].get_loc(2625e6)
+            repaired = ds.BEAM.isel(chan=slice(join - 20, join + 21)).values
+            assert repaired.shape == (4, 41, 128, 128)
+            assert np.isfinite(repaired).all()
+            if reference is None:
+                reference = repaired
+            else:
+                np.testing.assert_array_equal(repaired, reference)
 
 
 @pytest.mark.integration
