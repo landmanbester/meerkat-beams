@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-12-15T14:43:44Z
-last_verified_commit: 94a24c4
+timestamp: 2026-12-15T15:07:18Z
+last_verified_commit: 97a79f0
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -180,7 +180,8 @@ construction.
 tarball from gdrive and converts it to a compressed BDS, caching both
 under `cache_root()` (`$MBEAMS_CACHE_DIR`, else
 `$XDG_CACHE_HOME/meerkat-beams`, else `~/.cache/meerkat-beams`) as
-`inputs/MeerKAT_<BAND>.zarr/` and `bds/MeerKAT_<BAND>.bds.zarr/`.
+`inputs/<key>.zarr/` and `bds/<key>.bds.zarr/`. For these bands the key is
+`MeerKAT_<BAND>` with the S0 and S4 exceptions below.
 Downloads and conversions land in a sibling `.partial` directory first and
 are atomically promoted (`os.replace`) on success; a stale `.partial` or
 stale download tarball from a killed process is cleared on the next call
@@ -191,12 +192,13 @@ processes are **not** guarded — warm the cache from a single process.
 
 For #73 we published a separate mean-beam archive for each of S1–S3.
 This keeps a cold cache to one download and one conversion per requested
-band. Splicing the existing S0 and S4 downloads locally would put their
-unreliable edge channels in the middle of each new band. The published
-means use the repaired products from
+band. All five S-band means use the repaired products from
 [ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30).
-The original S0 and S4 archives are unchanged. See [data-model.md](data-model.md)
-for the channel selection and provenance.
+We replaced S0 and S4 in place on Drive, preserving their IDs and archive
+layouts. A cached BDS bypasses the download, and a cached input can rebuild
+the old BDS. So `_cache_key` gives **both** layers new names for just these
+two products (`MeerKAT_S0_v2`, `MeerKAT_S4_v2`). Older copies remain on disk.
+See [data-model.md](data-model.md) for channel selection and provenance.
 
 **Consequences:** A second consumer of `cache.cache_root()` is the
 beam-orientation validation tooling's calibrator-MS cache
@@ -209,11 +211,12 @@ registry; a unit test fails if their keys differ (D23).
 
 **Source:** `cache.py:29-39` (`BAND_GDRIVE_IDS`/`SUPPORTED_BANDS`),
 `cache.py:1-21` (module docstring: cache layout, resolution order,
-concurrency posture), `cache.py:107-111` (`ensure_band_bds`);
+concurrency posture), `cache.py` (`_cache_key`, `ensure_band_bds`);
 `test_beam_wizard_band_routes_through_cache` (`tests/test_beam_wizard.py`),
 `test_registry_contains_expected_bands`,
 `test_ensure_band_bds_rejects_unknown_band`,
-`test_ensure_band_bds_clears_stale_partials` (`tests/test_cache.py`).
+`test_ensure_band_bds_clears_stale_partials`,
+`test_repaired_band_bypasses_old_input_and_bds` (`tests/test_cache.py`).
 
 ## D7 — hip-cargo three-layer + cab round-trip discipline
 
@@ -920,10 +923,10 @@ drops the cached core module so the wrapper's import re-runs the guard); `.githu
 ## D19 — Frequency extrapolation is opt-in λ/D scaling within one channel
 
 **Context.** `interpolate_beam` refuses any frequency outside the BDS `FREQ`
-axis, but no MdV product reaches its receiver band edges. MS channels and BDS
-planes are both labelled `856 + k·Δ` for L band (receiver band `[856, 1712)`
-MHz; the centre frequency 1284 MHz falls on channel `n/2`), and the same
-convention holds for every product. The table rounds to the nearest kHz.
+axis. Every MdV product stops short of its upper band edge. MS channels and BDS
+planes are both labelled `856 + k·Δ` for L band. Channel centres fall in
+`[856, 1712)` MHz with 1284 MHz on channel `n/2`. D23 uses the closed nominal
+passband `[856, 1712]` MHz to identify a receiver. The table rounds to the nearest kHz.
 Use `bw.freq_range` for the exact limits in Hz, since rounding up can put
 the last frequency outside the default range.
 

@@ -47,13 +47,15 @@ The image is optional. Without one, pass the pointing centre and times explicitl
 
 Supported bands are `U`, `L`, `S0`, `S1`, `S2`, `S3` and `S4`. To use a BDS you built yourself, pass `bds_name=` instead of `band=`.
 
-Each S sub-band has its own download. For example, `BeamWizard(band="S2")` fetches only the S2 array mean. S1–S3 use the array averages published in [ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30). The Suricat team repaired the band edges around 2625 MHz before combining S0 and S4. The existing S0 and S4 downloads are unchanged.
+Each S sub-band has its own download. For example, `BeamWizard(band="S2")` fetches only the S2 array mean. All five use the repaired array averages from [ratt-ru/suricat-beams#30](https://github.com/ratt-ru/suricat-beams/issues/30). The Suricat team repaired 41 channels around 2625 MHz before combining S0 and S4 to produce S1–S3. They also replaced the first S0 beam plane with a copy of the second.
 
 | Band | First channel (MHz) | Last channel (MHz) |
 |---|---:|---:|
+| S0 | 1750.00 | 2624.1455078125 |
 | S1 | 1968.75 | 2842.8955078125 |
 | S2 | 2187.50 | 3061.6455078125 |
 | S3 | 2406.25 | 3280.3955078125 |
+| S4 | 2625.00 | 3499.1455078125 |
 
 Use `bw.freq_range` for the exact limits in Hz. With the default frequency policy, rounding the last channel up puts it outside the allowed range.
 
@@ -88,7 +90,7 @@ $MBEAMS_CACHE_DIR/  (or $XDG_CACHE_HOME/meerkat-beams, or ~/.cache/meerkat-beams
 └── bds/<product>.bds.zarr/     # BDS built from it locally, Blosc-compressed
 ```
 
-`<product>` is `MeerKAT_<BAND>` for the band codes, and `MeerKAT_L_mdv2026` or `MKE_L` for the 2026 products behind `group=`. Later constructions reuse the cached BDS, so to warm a band ahead of time, construct a wizard once.
+`<product>` is `MeerKAT_<BAND>` for the band codes, and `MeerKAT_L_mdv2026` or `MKE_L` for the 2026 products behind `group=`. The repaired S0 and S4 inputs and BDSs use `MeerKAT_S0_v2` and `MeerKAT_S4_v2` so the first request after upgrading bypasses any older copies. Later constructions reuse the cached BDS, so to warm a band ahead of time, construct a wizard once.
 
 **Concurrency:** the first-time download is not locked. Warm each band from a single process before fanning out.
 
@@ -152,7 +154,7 @@ There are three tiers.
 | `test_bds_to_fits_integration.py`: render the real L BDS to FITS and compare the planes against the stored ones | `MBEAMS_BDS_PATH` | Legacy L BDS | a few seconds, <100 MB |
 | `test_group_integration.py`: baseline-group assembly on the real 2026 beams | `MBEAMS_MK2026_BDS_PATH`, `MBEAMS_MKE_BDS_PATH` | MdV-2026 MeerKAT and MeerKAT+ L BDSs | a few seconds |
 
-`test_spliced_s_band_inputs` in `tests/test_mdv_beams_to_bds.py` runs when the S1, S2 and S3 input zarrs are in the cache. It checks the channel grids and compares all 41 repaired planes across the three bands without requiring reference BDSs.
+`test_spliced_s_band_inputs` in `tests/test_mdv_beams_to_bds.py` runs when the S1, S2 and S3 input zarrs are in the cache. It checks the channel grids and compares all 41 repaired planes across the three bands without requiring reference BDSs. `test_repaired_s_band_edge` compares each cached S0 or S4 edge with S2 at the same frequencies and checks the first S0 plane against its neighbour.
 
 The MdV-2026 products are not on the download mirrors yet. Stage their mean-beam zarrs with `scripts/stage_group_cache.py`, then construct `BeamWizard(band="L", group="MPM")` once (or call `mdv_beams_to_bds` directly) to build `<cache>/bds/MeerKAT_L_mdv2026.bds.zarr` and `<cache>/bds/MKE_L.bds.zarr`.
 

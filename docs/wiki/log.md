@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-15T14:43:44Z
+timestamp: 2026-12-15T15:07:18Z
 ---
 
 # Wiki changelog
@@ -928,3 +928,10 @@ Docs only; no code changed.
 
 - D23 records that `identify_band` treats a string as one label. This keeps
   free text from selecting a receiver by a single letter in the U/L overlap.
+
+## 2026-12-15 — repaired S0 and S4 downloads (#75, verified at `97a79f0`)
+
+- D6 records the two revised cache keys. D19 distinguishes sampled channel
+  centres from the nominal passbands in D23.
+- `data-model.md` records the repaired edges, S0 channel 0 and the regression
+  checks against the overlapping S2 beam.
