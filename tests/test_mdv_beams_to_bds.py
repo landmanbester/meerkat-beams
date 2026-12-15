@@ -12,7 +12,7 @@ Reference BDS paths are read from environment variables:
     ... (S1-S4 follow the same pattern)
 
 Reference tests skip when the env var is not set or the input data is missing.
-The S1–S3 splice check only needs the three cached inputs.
+The S-band splice and edge checks only need cached inputs.
 """
 
 import os
@@ -122,6 +122,28 @@ def test_spliced_s_band_inputs():
                 reference = repaired
             else:
                 np.testing.assert_array_equal(repaired, reference)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "band, start_mhz, edge",
+    [("S0", 1750, slice(1004, 1024)), ("S4", 2625, slice(0, 21))],
+)
+def test_repaired_s_band_edge(band, start_mhz, edge):
+    """The two original tunings must agree with S2 at every repaired frequency."""
+    path = _input_zarr_path(band)
+    reference = _input_zarr_path("S2")
+    if path is None or reference is None:
+        pytest.skip(f"Cached {band} and S2 inputs required")
+    require_zarr_xarray_compat()
+    with xarray.open_zarr(path, chunks=None) as ds, xarray.open_zarr(reference, chunks=None) as s2:
+        assert ds.attrs["band"] == band
+        np.testing.assert_array_equal(ds.chan.values, start_mhz * 1e6 + np.arange(1024) * (875e6 / 1024))
+        repaired = ds.BEAM.isel(chan=edge)
+        xarray.testing.assert_equal(repaired, s2.BEAM.sel(chan=repaired.chan))
+        if band == "S0":
+            # The mirror also replaced the bad 1750 MHz plane with channel 1.
+            np.testing.assert_array_equal(ds.BEAM.isel(chan=0).values, ds.BEAM.isel(chan=1).values)
 
 
 @pytest.mark.integration

@@ -189,6 +189,34 @@ def test_download_and_extract_writes_atomic(tmp_path, monkeypatch, band):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("band", ["S0", "S4"])
+def test_repaired_band_bypasses_old_input_and_bds(tmp_path, monkeypatch, band):
+    monkeypatch.setenv("MBEAMS_CACHE_DIR", str(tmp_path))
+    product = f"MeerKAT_{band}"
+    old_input = tmp_path / "inputs" / f"{product}.zarr"
+    old_bds = tmp_path / "bds" / f"{product}.bds.zarr"
+    old_input.mkdir(parents=True)
+    old_bds.mkdir(parents=True)
+
+    downloads = []
+
+    def download(id, output, quiet):  # noqa: A002
+        downloads.append(id)
+        _make_fake_tarball(Path(output), old_input.name)
+
+    def convert(name):
+        assert (cache.input_zarr_path_for_product(name) / ".zgroup").exists()
+        cache.bds_path_for_product(name).mkdir()
+
+    monkeypatch.setattr(cache, "_gdown_download", download)
+    monkeypatch.setattr(cache, "_convert_to_bds", convert)
+    assert cache.ensure_band_bds(band) == str(cache.bds_path(band))
+    assert cache.ensure_product_bds(product) == str(cache.bds_path(band))
+    assert downloads == [cache.BAND_GDRIVE_IDS[band]]
+    assert old_input.is_dir() and old_bds.is_dir()
+
+
+@pytest.mark.unit
 def test_download_and_extract_failure_cleans_partial(tmp_path, monkeypatch):
     monkeypatch.setenv("MBEAMS_CACHE_DIR", str(tmp_path))
 
