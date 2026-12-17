@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-15T15:07:18Z
+timestamp: 2026-12-17T13:03:39Z
 ---
 
 # Wiki changelog
@@ -935,3 +935,8 @@ Docs only; no code changed.
   centres from the nominal passbands in D23.
 - `data-model.md` records the repaired edges, S0 channel 0 and the regression
   checks against the overlapping S2 beam.
+
+## 2026-12-17 — dependency group markers (verified at `df7aae5`)
+
+- D5 records the whitespace required after a direct URL and the regression
+  test for the katbeam parsing failure in Dependabot.
