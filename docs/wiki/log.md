@@ -2,7 +2,7 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-17T13:03:39Z
+timestamp: 2026-12-17T13:26:18Z
 ---
 
 # Wiki changelog
@@ -940,3 +940,10 @@ Docs only; no code changed.
 
 - D5 records the whitespace required after a direct URL and the regression
   test for the katbeam parsing failure in Dependabot.
+
+## 2026-12-17 — HCI pointing metadata (#59, verified at `cc3d970`)
+
+- `data-model.md`, `beamwizard.md` and D21 describe the original field
+  direction in both HCI layouts, pointing overrides and the single-pointing
+  limit. The index links to the input schema. Refreshed the affected
+  `utils.py` line references, including those in `beam-orientation.md`.

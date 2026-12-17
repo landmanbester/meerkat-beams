@@ -38,10 +38,12 @@ gain = bw.get_time_variable_beamgain(src, times=times, freq=np.array([1.0e9, 1.4
 # gain.shape == (2, 33): centre-normalised Stokes I beam per frequency and time
 ```
 
-The image supplies the phase centre (its reference direction, which is also the default pointing centre) and the l/m grid from its WCS. It can be either of two things:
+The image supplies the phase centre (its reference direction) and the l/m grid.
 
 - **A FITS image** carries no time axis, so pass `times=` to every method that tracks the parallactic angle, as above. Without it they raise.
-- **A zarr image cube** with a `TIME` coordinate and a `fits_header` attribute, such as a pfb-imaging `hci` output, gives the wizard its times, so `times=` becomes optional. `bds-to-xradio` needs this kind of image.
+- **A pfb-imaging `hci` zarr cube** supplies times in both the legacy (`fits_header`, `TIME`) and XRadio 0.0.2 (`coordinate_system_info`, `time`) layouts. You can omit `times=`.
+
+For a rephased HCI cube, the beam follows the original field direction stored in `orig_phase_dir_ra` and `orig_phase_dir_dec`. The image grid stays at the phase centre. FITS images and cubes without these variables use the phase centre for both. You can override the pointing with `set_pointing_centre`, a per-call `pointing_centre=`, or `--pointing-centre` on the CLI. If the pointing varies over time, supply it separately for each time range with a single pointing. The CLI applies one pointing to the whole cube.
 
 The image is optional. Without one, pass the pointing centre and times explicitly (`set_pointing_centre`, or `pointing_centre=` and `times=` on the methods that take them). When the image or model grid's phase centre is not the pointing centre, pass `phase_centre=` as well (or `pointing_centre=` to a wizard with an attached image, whose reference direction is the phase centre). Frequencies default to every BDS channel.
 
@@ -114,7 +116,7 @@ mbeams bds-to-fits --bds-path MeerKAT_L.bds.zarr --prefix beam_l
 mbeams bds-to-fits --bds-path MeerKAT_L.bds.zarr --prefix beam_l8 --pixels 256 --diameter 10 --output-eight
 ```
 
-`bds-to-xradio` needs a zarr image cube with a `TIME` coordinate; a FITS image has no time axis to render along. `bds-to-fits` needs no image at all: it writes the beam as `<prefix>_re.fits`/`<prefix>_im.fits` (plus `<prefix>_{ij}_{re,im}.fits` with `--output-eight`) in the layout `eidos` produces, so DDFacet/killMS-style `Beam.Model: FITS` consumers read either interchangeably. `--pixels`/`--diameter` resample the grid, `--beam-type` picks the BDS variable (`njones` by default), `--freqs` (Hz) or `--num-freq` select channels, and `--freq-extrapolation scale` reaches up to one BDS channel past the band edge. The header contract, and the four header corrections relative to eidos, are in [`docs/wiki/data-model.md`](docs/wiki/data-model.md). Each command accepts `--help`.
+`bds-to-xradio` needs a zarr image cube with a time axis. A FITS image supplies no times. `bds-to-fits` needs no image at all: it writes the beam as `<prefix>_re.fits`/`<prefix>_im.fits` (plus `<prefix>_{ij}_{re,im}.fits` with `--output-eight`) in the layout `eidos` produces, so DDFacet/killMS-style `Beam.Model: FITS` consumers read either interchangeably. `--pixels`/`--diameter` resample the grid, `--beam-type` picks the BDS variable (`njones` by default), `--freqs` (Hz) or `--num-freq` select channels, and `--freq-extrapolation scale` reaches up to one BDS channel past the band edge. The header contract, and the four header corrections relative to eidos, are in [`docs/wiki/data-model.md`](docs/wiki/data-model.md). Each command accepts `--help`.
 
 ## Development
 
@@ -149,7 +151,7 @@ There are three tiers.
 | tests | environment variables | data | cost (measured locally) |
 |---|---|---|---|
 | `test_mdv_beams_to_bds.py`: convert the legacy U and L inputs and compare against reference BDSs | `MBEAMS_REFERENCE_BDS_U`, `MBEAMS_REFERENCE_BDS_L` | Reference BDSs (5.4 GB each; not published, ask the maintainer). The inputs must already be in the cache: L is fetched by the warm-up, U by `meerkat_beams.cache.ensure_band_bds("U")`. | ~80 s, **~27 GB peak RAM**, ~5.4 GB scratch per band in `$TMPDIR` |
-| `test_beam_consistency.py`, `test_rendered_beam.py`: time-variable gain vs rotation-averaged beam vs rendered zarr | `MBEAMS_BDS_PATH`, `MBEAMS_IMAGE_PATH` | Legacy L BDS, plus an image zarr with a `TIME` coordinate and a `fits_header` attr, such as a pfb-imaging `hci` cube. A FITS image does not work: it has no time axis. | ~20 s, ~2 GB |
+| `test_beam_consistency.py`, `test_rendered_beam.py`: time-variable gain vs rotation-averaged beam vs rendered zarr | `MBEAMS_BDS_PATH`, `MBEAMS_IMAGE_PATH` | Legacy L BDS and a single-pointing pfb-imaging `hci` zarr cube in either layout. A FITS image does not work: it has no time axis. | ~20 s, ~2 GB |
 | `test_freq_extrapolation_integration.py`: λ/D extrapolation and in-chunk error bounds (D19) | `MBEAMS_BDS_PATH`, `MBEAMS_MK2026_BDS_PATH`, `MBEAMS_MKE_BDS_PATH` | Legacy L BDS, plus MdV-2026 MeerKAT and MeerKAT+ L BDSs (see below) | ~60 s, ~1 GB |
 | `test_bds_to_fits_integration.py`: render the real L BDS to FITS and compare the planes against the stored ones | `MBEAMS_BDS_PATH` | Legacy L BDS | a few seconds, <100 MB |
 | `test_group_integration.py`: baseline-group assembly on the real 2026 beams | `MBEAMS_MK2026_BDS_PATH`, `MBEAMS_MKE_BDS_PATH` | MdV-2026 MeerKAT and MeerKAT+ L BDSs | a few seconds |
