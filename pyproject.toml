@@ -144,5 +144,5 @@ test = [
     # Duplicated here on purpose: the CI test job syncs `--group test --extra
     # full` without `--group dev`, so without this the katbeam-backed tests in
     # tests/test_compare_katbeam.py would silently skip in CI.
-    "katbeam @ git+https://github.com/ska-sa/katbeam@main; python_version >= '3.11'",
+    "katbeam @ git+https://github.com/ska-sa/katbeam@main ; python_version >= '3.11'",
 ]

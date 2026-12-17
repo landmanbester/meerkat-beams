@@ -1,4 +1,4 @@
-"""No extra installs anything on Python 3.10.
+"""Check dependency group syntax and the lightweight Python 3.10 install.
 
 Python 3.10 gets the lightweight install only. Packaging has no per-extra
 requires-python (PEP 508 markers apply to single requirements), so every
@@ -32,6 +32,15 @@ PLATFORMS = [
     ("posix", "darwin", "Darwin", "arm64"),
     ("nt", "win32", "Windows", "AMD64"),
 ]
+
+
+def test_dependency_group_requirements_parse() -> None:
+    """Dependabot uses packaging, which requires whitespace between a URL and its marker."""
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+    for group in pyproject["dependency-groups"].values():
+        for entry in group:
+            if isinstance(entry, str):  # Skip include-group tables.
+                Requirement(entry)
 
 
 @pytest.mark.parametrize(("os_name", "sys_platform", "platform_system", "machine"), PLATFORMS)

@@ -3,8 +3,8 @@ type: Design Ledger
 title: Design decisions, conventions, and recurring gotchas
 description: Context/Decision/Rationale/Consequences ledger for meerkat-beams' load-bearing choices, plus the interpolation gotchas and the settled/reversed conventions.
 tags: [design, phase-centre, zarr, decisions, conventions, gotchas, cache, hip-cargo, release, versioning, changelog, katbeam, baseline-groups, meerkat+, fits, eidos]
-timestamp: 2026-12-15T15:07:18Z
-last_verified_commit: 97a79f0
+timestamp: 2026-12-17T13:03:39Z
+last_verified_commit: df7aae5
 ---
 
 # Design decisions, conventions, and recurring gotchas
@@ -164,7 +164,13 @@ change intended to work on 3.10 should be smoke-tested against the base
 install, not the full test suite. A new `[full]` requirement needs
 `; python_version >= '3.11'`, joined with `and` to any marker it already has.
 
-**Source:** `pyproject.toml:6-9,31-67`; `tests/test_extras.py`;
+For a direct URL in a dependency group, leave a space before the marker
+delimiter (`@main ; python_version >= '3.11'`). uv accepted the katbeam
+requirement without that space, but Dependabot failed to parse it.
+`tests/test_extras.py` checks every dependency group string with
+`packaging.requirements.Requirement`.
+
+**Source:** `pyproject.toml:6-9,31-67,117-148`; `tests/test_extras.py`;
 `.github/workflows/ci.yml` (the `test` matrix and the `lightweight` job);
 AGENTS.md ("Conventions" section).
 
