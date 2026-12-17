@@ -218,9 +218,10 @@ def build_synthetic_npz(tmp_path: Path) -> Path:
     return path
 
 
-def build_synthetic_image_zarr(path: Path, n_times: int = 3) -> Path:
-    """Image zarr with a TIME coordinate (seconds, MJD scale) and a ``fits_header`` attr,
-    the shape of a pfb-imaging ``hci`` cube that ``BeamWizard.attach_image`` reads."""
+def build_synthetic_image_zarr(path: Path, n_times: int = 3, *, xradio=False, pointing=None) -> Path:
+    """Minimal legacy or XRadio HCI cube with optional original field RA and Dec in radians."""
+    from meerkat_beams.utils import ZARR_FORMAT, require_zarr_xarray_compat
+
     fits_path = build_synthetic_image(Path(str(path) + ".fits"))
     hdr = fits.getheader(str(fits_path))
     t0 = 60310.0 * 86400.0  # 2024-01-01 in MJD seconds
@@ -229,5 +230,32 @@ def build_synthetic_image_zarr(path: Path, n_times: int = 3) -> Path:
         coords={"TIME": t0 + 1800.0 * np.arange(n_times)},
     )
     ds.attrs["fits_header"] = [[k, v] for k, v in hdr.items()]
-    ds.to_zarr(str(path), mode="w", zarr_format=2)
+    time = "TIME"
+    if xradio:
+        time = "time"
+        # pfb-imaging hci_xradio.xradio_scaffold replaces the FITS header.
+        reference = xarray.DataArray(
+            np.deg2rad([RA0, DEC0]),
+            dims="sky_dir_label",
+            coords={"sky_dir_label": ["ra", "dec"]},
+            attrs={"frame": "fk5", "equinox": "j2000.0", "units": "rad", "type": "sky_coord"},
+        )
+        ds = ds.rename({"TIME": time, "X": "l", "Y": "m"}).transpose(time, "l", "m")
+        ds.time.attrs = {"format": "mjd", "units": "s", "scale": "utc", "type": "time"}
+        for i, dim in enumerate(("l", "m"), 1):
+            ds.coords[dim] = np.deg2rad((np.arange(ds.sizes[dim]) - ds.sizes[dim] // 2) * hdr[f"CDELT{i}"])
+        ds.attrs = {
+            "type": "image_dataset",
+            "schema_version": "0.0.2",
+            "coordinate_system_info": {
+                "projection": "SIN",
+                "reference_direction": reference.to_dict(),
+                "pixel_coordinate_transformation_matrix": np.eye(2).tolist(),
+            },
+        }
+    if pointing is not None:
+        for name, values in zip(("orig_phase_dir_ra", "orig_phase_dir_dec"), pointing):
+            ds[name] = (time, np.broadcast_to(values, (n_times,)))
+    require_zarr_xarray_compat()
+    ds.to_zarr(str(path), mode="w", zarr_format=ZARR_FORMAT)
     return path

@@ -196,7 +196,7 @@ def _no_download(*args, **kwargs):
     "entry_point",
     ["mdv_beams_to_bds", "bds_name", "band", "group", "image_zarr"],
 )
-def test_every_xarray_zarr_entry_point_is_guarded(tmp_path, monkeypatch, incompatible_stack, entry_point):
+def test_every_xarray_zarr_entry_point_is_guarded(tmp_path, monkeypatch, request, entry_point):
     """Each path into xarray's zarr backend raises the clear error, before any work or download."""
     from meerkat_beams import cache
 
@@ -204,6 +204,11 @@ def test_every_xarray_zarr_entry_point_is_guarded(tmp_path, monkeypatch, incompa
     monkeypatch.setattr(cache, "ensure_group_bds", _no_download)
     npz = str(build_synthetic_npz(tmp_path))
     out = tmp_path / "out.zarr"
+    # Only simulate the incompatible stack after writing fixtures. Otherwise
+    # the builder's own guard can mask a missing guard in the reader.
+    if entry_point == "image_zarr":
+        image = build_synthetic_image_zarr(tmp_path / "img.zarr")
+    request.getfixturevalue("incompatible_stack")
     calls = {
         "mdv_beams_to_bds": lambda: mdv_beams_to_bds(mdv_beams=npz, bds=str(out)),
         "bds_name": lambda: BeamWizard(bds_name=str(build_synthetic_bds(tmp_path / "in.bds.zarr"))),
@@ -215,7 +220,7 @@ def test_every_xarray_zarr_entry_point_is_guarded(tmp_path, monkeypatch, incompa
             npix=32,
             fov_deg=4.0,
             num_freq=3,
-            image_name=str(build_synthetic_image_zarr(tmp_path / "img.zarr")),
+            image_name=str(image),
         ),
     }
     with pytest.raises(IncompatibleZarrStackError):

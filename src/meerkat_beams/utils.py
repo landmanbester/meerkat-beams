@@ -747,8 +747,9 @@ class BeamWizard(object):
     dishes track; the beam is centred on it and turns about it with parallactic
     angle. The **phase centre** is the tangent point that image or model ``l``/``m``
     are measured from. An attached image sets the phase centre (its reference
-    direction); the pointing centre defaults to it unless set explicitly, by
-    ``set_pointing_centre`` or a method's ``pointing_centre=``. The render methods
+    direction). The pointing defaults to the original HCI field direction if
+    present, otherwise the phase centre. Override it with ``set_pointing_centre``
+    or a method's ``pointing_centre=``. The render methods
     take ``phase_centre=`` too and map ``l``/``m`` onto the pointing centre's SIN
     plane before evaluating the beam; when the two coincide nothing is mapped.
 
@@ -879,6 +880,8 @@ class BeamWizard(object):
         # centre is supplied. See attach_image() / set_pointing_centre().
         self._wcs = None
         self._pointing_centre = None
+        self._pointing_explicit = False
+        self._pointing_error = None
         self._phase_centre = None
         self._times = None
         self._l_grid = None
@@ -897,7 +900,9 @@ class BeamWizard(object):
 
     @property
     def pointing_centre(self) -> SkyCoord:
-        """Where the dishes point: set explicitly, else the phase centre of an attached image."""
+        """Explicit pointing, original HCI field direction, or the image phase centre, in that order."""
+        if self._pointing_error is not None:
+            raise ValueError(self._pointing_error)
         if self._pointing_centre is not None:
             return self._pointing_centre
         if self._phase_centre is not None:
@@ -957,41 +962,65 @@ class BeamWizard(object):
         time axis, and default l/m grid from its WCS.
 
         May be called after construction to upgrade a BDS-only wizard, or to
-        swap the image on an existing wizard.
+        swap the image on an existing wizard. An explicit pointing survives
+        a swap. HCI cubes with multiple pointings require an override.
         """
         image_name = str(image_name)  # accept path-like, e.g. the CLI's UPath (#38)
+        ds = None
+        time_dim = "TIME"
+        times = None
         if image_name.endswith(".fits"):
             log.info(f"obtaining WCS from FITS image {image_name}")
             with fits.open(image_name) as hdul:
                 fitshdr = hdul[0].header
-            wcs = WCS(fitshdr)
-            self._times = None
         elif is_zarr_group(image_name):
             require_readable_zarr(image_name)
             log.info(f"obtaining WCS from dataset {image_name}")
-            ds = xarray.open_zarr(image_name)
-            fitshdr = fits.Header(dict(ds.attrs["fits_header"]))
-            wcs = WCS(fitshdr)
-            self._times = Time(ds.coords["TIME"].values / (24 * 3600), format="mjd")
-            log.info(f"time axis is {self._times[0].iso} to {self._times[-1].iso}")
+            ds = xarray.open_zarr(image_name, chunks=None)
+            if "fits_header" in ds.attrs:
+                fitshdr = fits.Header(dict(ds.attrs["fits_header"]))
+            elif "coordinate_system_info" in ds.attrs:
+                fitshdr = _hci_xradio_header(ds)
+                time_dim = "time"
+            else:
+                raise ValueError("Expected an HCI image with fits_header or coordinate_system_info")
+            times = Time(ds.coords[time_dim].values / 86400, format="mjd")
+            log.info(f"time axis is {times[0].iso} to {times[-1].iso}")
         else:
             raise RuntimeError(f"unable to determine type of image {image_name}")
+        wcs = WCS(fitshdr)
         # drop WCS axes >2
         while len(wcs.axis_type_names) > 2:
             log.debug(f"dropping WCS axis {wcs.axis_type_names[-1]}")
             wcs = wcs.dropaxis(len(wcs.axis_type_names) - 1)
-        self._wcs = wcs
-        # The image's reference direction is the tangent point of its l/m grid:
-        # a phase centre. The pointing centre follows it unless set explicitly.
-        self._phase_centre = wcs.pixel_to_world(fitshdr["CRPIX1"] - 1, fitshdr["CRPIX2"] - 1)
-        log.info(f"image phase centre is at {self._phase_centre}")
-        if self._pointing_centre is None:
-            log.info("pointing centre defaults to the image phase centre")
-
         # Construct default l/m grid from image pixels
         nx, ny = fitshdr["NAXIS1"], fitshdr["NAXIS2"]
         crpix1, crpix2 = fitshdr["CRPIX1"], fitshdr["CRPIX2"]
         cdelt1, cdelt2 = fitshdr["CDELT1"], fitshdr["CDELT2"]
+        phase = wcs.pixel_to_world(crpix1 - 1, crpix2 - 1)
+        log.info(f"image phase centre is at {phase}")
+        if self._pointing_explicit:
+            log.info(f"keeping explicit pointing centre {self._pointing_centre}")
+        else:
+            self._pointing_error = None
+            try:
+                self._pointing_centre = _hci_pointing(ds, time_dim, phase) if ds is not None else None
+            except ValueError as err:
+                # Defer refusal until the default is used. Callers can still set
+                # a pointing after attachment or supply one per call.
+                self._pointing_centre = None
+                self._pointing_error = f"{err}. Supply pointing_centre or --pointing-centre explicitly."
+                log.warning(self._pointing_error)
+            else:
+                if self._pointing_centre is None:
+                    log.info("pointing centre defaults to the image phase centre")
+                else:
+                    log.info(
+                        f"pointing centre from orig_phase_dir_ra and orig_phase_dir_dec is {self._pointing_centre}"
+                    )
+        self._wcs = wcs
+        self._times = times
+        self._phase_centre = phase
         # l/m are offsets from center in degrees (l increases east, m north)
         self._l_grid = (np.arange(nx) - (crpix1 - 1)) * cdelt1
         self._m_grid = (np.arange(ny) - (crpix2 - 1)) * cdelt2
@@ -1008,12 +1037,14 @@ class BeamWizard(object):
         workflows that only need beam values at explicit source positions (e.g.
         beam gain at a calibrator); the WCS and default l/m grid stay
         unavailable, so methods that fall back to the image grid still require
-        explicit l/m. With one, it overrides the default (the image's phase
-        centre), and the image grid is then mapped onto the pointing centre's SIN
+        explicit l/m. With one, it overrides the image-derived pointing,
+        and the image grid is then mapped onto the pointing centre's SIN
         plane by the render methods. ``pointing_centre`` is an astropy
         ``SkyCoord``; ``times`` an astropy ``Time``.
         """
         self._pointing_centre = pointing_centre
+        self._pointing_explicit = pointing_centre is not None
+        self._pointing_error = None
         if times is not None:
             self._times = times
         log.info(f"pointing centre set to {pointing_centre}")
@@ -1345,8 +1376,7 @@ class BeamWizard(object):
             var: Beam variable to interpolate ('nstokes', 'stokes', 'njones', 'jones')
             i, j: Stokes or Jones indices (e.g., "I", "Q", 0, 1)
             pointing_centre: Where the dishes point. If None (default), uses the
-                    wizard's pointing_centre (set explicitly, else an attached
-                    image's phase centre), which raises if neither is available.
+                    wizard's pointing_centre, which raises if unavailable.
                     A supplied SkyCoord is used for this call only and is not
                     stored, so one wizard can serve many pointings (for example
                     every snapshot of an on-the-fly scan).
@@ -1432,9 +1462,8 @@ class BeamWizard(object):
                         Must be at least 2. Ignored when average="pa".
             pointing_centre: Where the dishes point: the parallactic angles are
                     computed for it and the beam is centred on it. If None
-                    (default), uses the wizard's pointing_centre (set
-                    explicitly, else an attached image's phase centre), which
-                    raises if neither is available. A supplied SkyCoord is used
+                    (default), uses the wizard's pointing_centre, which raises
+                    if unavailable. A supplied SkyCoord is used
                     for this call only and is not stored, so one wizard can
                     serve many pointings.
             phase_centre: Tangent point l/m are measured from. If None
@@ -2066,6 +2095,57 @@ class BeamWizard(object):
             "dec_rad": float(grid_centre.dec.rad),
         }
         zarr.consolidate_metadata(filename)
+
+
+def _hci_xradio_header(ds: xarray.Dataset) -> fits.Header:
+    """Reconstruct the celestial part of the header replaced by pfb-imaging's xradio_scaffold."""
+    info = ds.attrs["coordinate_system_info"]
+    reference = xarray.DataArray.from_dict(info["reference_direction"])
+    if (
+        info["projection"] != "SIN"
+        or np.any(info.get("projection_parameters", [0.0, 0.0]))
+        or not np.array_equal(info["pixel_coordinate_transformation_matrix"], np.eye(2))
+        or reference.attrs["frame"] != "fk5"
+        or reference.attrs["equinox"] != "j2000.0"
+        or reference.attrs["units"] != "rad"
+    ):
+        raise ValueError("Expected the HCI XRadio FK5 J2000 SIN grid with reference direction in radians")
+    if any(ds.time.attrs.get(k) != v for k, v in (("format", "mjd"), ("units", "s"), ("scale", "utc"))):
+        raise ValueError("Expected HCI XRadio time in UTC MJD seconds")
+    hdr = fits.Header({"NAXIS": 2, "RADESYS": "FK5", "EQUINOX": 2000.0})
+    for i, (axis, label, ctype) in enumerate((("l", "ra", "RA---SIN"), ("m", "dec", "DEC--SIN")), 1):
+        offsets = np.rad2deg(ds.coords[axis].values)
+        centre = offsets.size // 2
+        if offsets.size < 2 or offsets.ndim != 1:
+            raise ValueError(f"Expected a one-dimensional HCI {axis} axis with at least two pixels")
+        step = -offsets[centre - 1]
+        expected = (np.arange(offsets.size) - centre) * step
+        if not np.isfinite(step) or step == 0 or not np.allclose(offsets, expected, rtol=1e-12, atol=0):
+            raise ValueError(f"Expected a regular HCI {axis} grid centred on pixel {centre}")
+        hdr[f"NAXIS{i}"] = offsets.size
+        hdr[f"CTYPE{i}"] = ctype
+        hdr[f"CRPIX{i}"] = centre + 1
+        hdr[f"CRVAL{i}"] = np.rad2deg(reference.sel(sky_dir_label=label).item())
+        hdr[f"CDELT{i}"] = step
+    return hdr
+
+
+def _hci_pointing(ds: xarray.Dataset, time_dim: str, phase: SkyCoord) -> Optional[SkyCoord]:
+    """HCI stores the field direction before rephasing in radians, once per time bin."""
+    names = ("orig_phase_dir_ra", "orig_phase_dir_dec")
+    if not any(name in ds for name in names):
+        return None
+    if not all(name in ds and ds[name].dims == (time_dim,) for name in names):
+        raise ValueError(f"Expected both orig_phase_dir_ra and orig_phase_dir_dec along {time_dim}")
+    ra, dec = (ds[name].values for name in names)
+    if not (np.isfinite(ra).all() and np.isfinite(dec).all() and (np.abs(dec) <= np.pi / 2).all()):
+        raise ValueError("Invalid HCI orig_phase_dir_ra/dec in radians")
+    if not ((ra == ra[0]).all() and (dec == dec[0]).all()):
+        raise ValueError("HCI orig_phase_dir_ra/dec vary with time and BeamWizard needs a single pointing")
+    pointing = SkyCoord(ra[0], dec[0], unit="rad", frame=phase.frame)
+    # FITS serialisation and the radians/degrees round trip can change the last
+    # digits. Keep the exact identity rotation for an unrephased field.
+    return phase if pointing.separation(phase).rad < 1e-12 else pointing
 
 
 # ---------------------------------------------------------------------------
