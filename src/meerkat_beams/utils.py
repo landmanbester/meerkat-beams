@@ -880,7 +880,7 @@ class BeamWizard(object):
         # centre is supplied. See attach_image() / set_pointing_centre().
         self._wcs = None
         self._pointing_centre = None
-        self._pointing_explicit = False
+        self._pointing_override = None
         self._pointing_error = None
         self._phase_centre = None
         self._times = None
@@ -901,6 +901,8 @@ class BeamWizard(object):
     @property
     def pointing_centre(self) -> SkyCoord:
         """Explicit pointing, original HCI field direction, or the image phase centre, in that order."""
+        if self._pointing_override is not None:
+            return self._pointing_override
         if self._pointing_error is not None:
             raise ValueError(self._pointing_error)
         if self._pointing_centre is not None:
@@ -917,8 +919,8 @@ class BeamWizard(object):
         """Tangent point of the attached image's l/m grid; the pointing centre if no image is attached."""
         if self._phase_centre is not None:
             return self._phase_centre
-        if self._pointing_centre is not None:
-            return self._pointing_centre
+        if self._pointing_override is not None:
+            return self._pointing_override
         raise RuntimeError(
             "BeamWizard.phase_centre is unavailable: this wizard was constructed without an image. "
             "Call attach_image(image_name) or set_pointing_centre(pointing_centre=...) first."
@@ -999,25 +1001,23 @@ class BeamWizard(object):
         cdelt1, cdelt2 = fitshdr["CDELT1"], fitshdr["CDELT2"]
         phase = wcs.pixel_to_world(crpix1 - 1, crpix2 - 1)
         log.info(f"image phase centre is at {phase}")
-        if self._pointing_explicit:
-            log.info(f"keeping explicit pointing centre {self._pointing_centre}")
-        else:
+        # Keep the image default separate so clearing an override restores
+        # this image's pointing, including a refusal for a multi-field cube.
+        try:
+            self._pointing_centre = _hci_pointing(ds, time_dim, phase) if ds is not None else None
             self._pointing_error = None
-            try:
-                self._pointing_centre = _hci_pointing(ds, time_dim, phase) if ds is not None else None
-            except ValueError as err:
-                # Defer refusal until the default is used. Callers can still set
-                # a pointing after attachment or supply one per call.
-                self._pointing_centre = None
-                self._pointing_error = f"{err}. Supply pointing_centre or --pointing-centre explicitly."
-                log.warning(self._pointing_error)
-            else:
-                if self._pointing_centre is None:
-                    log.info("pointing centre defaults to the image phase centre")
-                else:
-                    log.info(
-                        f"pointing centre from orig_phase_dir_ra and orig_phase_dir_dec is {self._pointing_centre}"
-                    )
+        except ValueError as err:
+            # Callers can still set a pointing after attachment or per call.
+            self._pointing_centre = None
+            self._pointing_error = f"{err}. Supply pointing_centre or --pointing-centre explicitly."
+        if self._pointing_override is not None:
+            log.info(f"keeping explicit pointing centre {self._pointing_override}")
+        elif self._pointing_error is not None:
+            log.warning(self._pointing_error)
+        elif self._pointing_centre is not None:
+            log.info(f"pointing centre from orig_phase_dir_ra and orig_phase_dir_dec is {self._pointing_centre}")
+        else:
+            log.info("pointing centre defaults to the image phase centre")
         self._wcs = wcs
         self._times = times
         self._phase_centre = phase
@@ -1030,7 +1030,7 @@ class BeamWizard(object):
             f"m=[{self._m_grid[0]:.4f}, {self._m_grid[-1]:.4f}] deg"
         )
 
-    def set_pointing_centre(self, pointing_centre: SkyCoord, times: Optional[Time] = None) -> None:
+    def set_pointing_centre(self, pointing_centre: Optional[SkyCoord], times: Optional[Time] = None) -> None:
         """Set the pointing centre — and optionally the time axis.
 
         Works with or without an attached image. Without one, use it for
@@ -1040,14 +1040,15 @@ class BeamWizard(object):
         explicit l/m. With one, it overrides the image-derived pointing,
         and the image grid is then mapped onto the pointing centre's SIN
         plane by the render methods. ``pointing_centre`` is an astropy
-        ``SkyCoord``; ``times`` an astropy ``Time``.
+        ``SkyCoord`` or ``None`` to clear the override. ``times`` is an astropy ``Time``.
         """
-        self._pointing_centre = pointing_centre
-        self._pointing_explicit = pointing_centre is not None
-        self._pointing_error = None
+        self._pointing_override = pointing_centre
         if times is not None:
             self._times = times
-        log.info(f"pointing centre set to {pointing_centre}")
+        if pointing_centre is None:
+            log.info("cleared pointing centre override")
+        else:
+            log.info(f"pointing centre set to {pointing_centre}")
 
     def _phase_rotation(self, pointing_centre: Optional[SkyCoord], phase_centre: Optional[SkyCoord]) -> np.ndarray:
         """``sky_rotation_matrix`` for one call: the l/m grid's phase centre onto the pointing centre.
@@ -2137,8 +2138,12 @@ def _hci_pointing(ds: xarray.Dataset, time_dim: str, phase: SkyCoord) -> Optiona
         return None
     if not all(name in ds and ds[name].dims == (time_dim,) for name in names):
         raise ValueError(f"Expected both orig_phase_dir_ra and orig_phase_dir_dec along {time_dim}")
+    if any(ds[name].dtype.kind not in "fiu" for name in names):
+        raise ValueError("Expected real numeric HCI orig_phase_dir_ra/dec")
     ra, dec = (ds[name].values for name in names)
-    if not (np.isfinite(ra).all() and np.isfinite(dec).all() and (np.abs(dec) <= np.pi / 2).all()):
+    # Accept signed longitudes as well as HCI's wrapped RA. SkyCoord
+    # otherwise silently wraps values far outside a full turn.
+    if not (np.all((-2 * np.pi <= ra) & (ra <= 2 * np.pi)) and np.all((-np.pi / 2 <= dec) & (dec <= np.pi / 2))):
         raise ValueError("Invalid HCI orig_phase_dir_ra/dec in radians")
     if not ((ra == ra[0]).all() and (dec == dec[0]).all()):
         raise ValueError("HCI orig_phase_dir_ra/dec vary with time and BeamWizard needs a single pointing")

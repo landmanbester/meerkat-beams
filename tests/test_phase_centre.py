@@ -239,6 +239,8 @@ def test_hci_pointing_and_image_swaps(tmp_path, bds_path, image_path, caplog, xr
     bw.set_pointing_centre(PHASE)
     bw.attach_image(img)
     assert bw.pointing_centre is PHASE
+    bw.set_pointing_centre(None)
+    np.testing.assert_allclose([bw.pointing_centre.ra.rad, bw.pointing_centre.dec.rad], pointing)
 
 
 @pytest.mark.unit
@@ -251,7 +253,10 @@ def test_unrephased_hci_keeps_exact_identity(tmp_path, bds_path):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("pointing", [([0, 0, 0.01], -0.5), (np.nan, -0.5), (0.1,), (0.1, -30.0)])
+@pytest.mark.parametrize(
+    "pointing",
+    [([0, 0, 0.01], -0.5), (np.nan, -0.5), (0.1,), (0.1, -30.0), (30.0, -0.2), ("unknown", -0.5), (0.1, 0.5j)],
+)
 def test_hci_no_single_valid_pointing_requires_override(tmp_path, bds_path, pointing):
     img = build_synthetic_image_zarr(tmp_path / "ambiguous.zarr", pointing=pointing)
     bw = BeamWizard(bds_path, img)
@@ -260,6 +265,9 @@ def test_hci_no_single_valid_pointing_requires_override(tmp_path, bds_path, poin
     expected = _avg(bw, pointing_centre=POINTING)
     bw.set_pointing_centre(POINTING)
     np.testing.assert_array_equal(_avg(bw), expected)
+    bw.set_pointing_centre(None)
+    with pytest.raises(ValueError, match="--pointing-centre"):
+        _ = bw.pointing_centre
 
 
 @pytest.mark.unit
