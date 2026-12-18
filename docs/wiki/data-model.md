@@ -3,8 +3,8 @@ type: reference
 title: Data model — MdV npz, BDS zarr, xradio zarr, eidos FITS
 description: The beam formats and their conversions — MdV .npz structure, the BDS zarr schema (jones/njones/stokes/nstokes/mueller/nmueller, fits_header, scalar attrs), the MM/MPM/MPMP baseline-group datasets, the xradio primary-beam schema, and the eidos-compatible FITS output.
 tags: [mdv, bds, xradio, fits, eidos, zarr, schema, data-model, katbeam, meerkat+, mke, baseline-groups, mueller]
-timestamp: 2026-12-15T15:07:18Z
-last_verified_commit: 97a79f0
+timestamp: 2026-12-17T13:26:18Z
+last_verified_commit: cc3d970
 ---
 
 # Data model — MdV npz, BDS zarr, xradio zarr, eidos FITS
@@ -414,6 +414,29 @@ slice does happen, `NAXIS3`, `CRVAL3` and `CDELT3` are refreshed to
 describe the sliced cube, since the header must not keep describing p's
 unsliced one.
 
+## HCI image inputs
+
+Both pfb-imaging `hci` layouts store the original field direction in
+`orig_phase_dir_ra` and `orig_phase_dir_dec` (float64 radians per time bin).
+HCI uses this direction as the pointing centre before rephasing. The
+variables carry no separate frame, so `BeamWizard` uses the image's celestial
+frame. The image reference remains the phase centre (#59).
+
+| HCI layout | Image phase centre and grid | UTC MJD seconds |
+|---|---|---|
+| Legacy | `fits_header` WCS | `TIME` |
+| XRadio 0.0.2 | `coordinate_system_info.reference_direction` (labelled FK5 J2000 RA/Dec in radians), regular centred SIN `l` and `m` axes in radians | `time` |
+
+The native reader reconstructs the two celestial WCS axes from the signed
+pixel spacings and the central pixel at `size // 2` on each axis. The
+[pointing precedence](beamwizard.md#phase-centre-and-pointing-centre) also
+covers cubes with missing or varying directions.
+
+Verified against ratt-ru/pfb-imaging at `25f8278` in
+[`stokes2im.py`](https://github.com/ratt-ru/pfb-imaging/blob/25f8278/src/pfb_imaging/utils/stokes2im.py#L698-L699),
+[`hci_common.py`](https://github.com/ratt-ru/pfb-imaging/blob/25f8278/src/pfb_imaging/utils/hci_common.py#L324-L331)
+and [`hci_xradio.py`](https://github.com/ratt-ru/pfb-imaging/blob/25f8278/src/pfb_imaging/utils/hci_xradio.py#L71-L150).
+
 ## xradio zarr
 
 Produced by `bds-to-xradio` from a BDS. Schema:
@@ -426,7 +449,7 @@ image's phase centre, the tangent point of `l`/`m`). `--pointing-centre`
 sexagesimal, colon- or space-separated, and mixed forms such as
 `"05:21:09.9 +16d38m22s"` — because astropy would read a unitless RA as
 degrees) sets where the dishes point when that is not the image's phase
-centre; the default is the phase centre, which reproduces 0.3 exactly. Rendering internals (interpolation, dim-name canonicalisation,
+centre. The default follows the HCI rules above. Rendering internals (interpolation, dim-name canonicalisation,
 `enrich_bds_xradio`) live in `beamwizard.md`.
 
 `bds_to_xradio`'s `beam_type` parameter selects the source BDS variable,

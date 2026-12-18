@@ -61,11 +61,13 @@ def time_variable_vs_rotation_averaged(
     else:
         tv_mean = np.mean(time_variable_beam, axis=1)
 
-    # Method 2: rotation-averaged beam at source's l/m
-    angle = beam_wizard.pointing_centre.position_angle(srcpos)
-    sep = beam_wizard.pointing_centre.separation(srcpos)
-    l_src = sep.deg * np.sin(angle.rad)
-    m_src = sep.deg * np.cos(angle.rad)
+    # Method 2 takes SIN coordinates about the image phase centre, even
+    # when the source is on the pointing axis of a rephased HCI cube.
+    phase = beam_wizard.phase_centre.icrs
+    angle = phase.position_angle(srcpos.icrs)
+    radius = np.rad2deg(np.sin(phase.separation(srcpos.icrs).rad))
+    l_src = radius * np.sin(angle.rad)
+    m_src = radius * np.cos(angle.rad)
 
     ra_beam, ra_var = beam_wizard.get_rotation_averaged_beam(
         l=np.array([l_src]),

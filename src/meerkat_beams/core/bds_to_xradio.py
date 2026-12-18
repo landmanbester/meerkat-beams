@@ -71,9 +71,9 @@ def bds_to_xradio(
         image_path: Path to image/dataset for WCS and time info. Its reference
           direction is the phase centre of the rendered l/m grid.
         pointing_centre: Where the dishes point, as a string (see
-          ``parse_pointing_centre``). None (default) means the image's phase
-          centre; otherwise the image grid is mapped onto the pointing
-          centre's SIN plane before the beam is evaluated.
+          ``parse_pointing_centre``). By default use the original HCI
+          field direction when present, otherwise the image phase centre.
+          A cube with multiple pointings needs an explicit choice.
         output: Output path for the zarr dataset
         output_var: Name of the output data variable (default: SKY)
         pixel_stepping: Compute every Nth pixel, interpolate back (default 4)

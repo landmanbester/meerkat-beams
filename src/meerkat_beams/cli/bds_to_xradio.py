@@ -50,7 +50,8 @@ def bds_to_xradio(
         str | None,
         typer.Option(
             help="where the dishes point, as a SkyCoord string in ICRS (e.g. "
-            '"05h21m09.9s +16d38m22s" or "80.29 16.64" in degrees); default is the image phase centre',
+            '"05h21m09.9s +16d38m22s" or "80.29 16.64" in degrees). '
+            "Defaults to the original HCI field direction when present, otherwise the image phase centre",
         ),
     ] = None,
     output_var: Annotated[
