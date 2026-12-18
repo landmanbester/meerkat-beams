@@ -53,7 +53,8 @@ def test_bds_to_xradio(tmp_path):
 
 def test_bds_to_xradio_pointing_centre(tmp_path):
     bds = build_synthetic_bds(tmp_path / "in.bds.zarr")
-    img = build_synthetic_image_zarr(tmp_path / "img.zarr")
+    # There is no single pointing for this cube. An explicit choice must still work.
+    img = build_synthetic_image_zarr(tmp_path / "img.zarr", xradio=True, pointing=([0.0, 0.1, 0.2], -0.5))
     out = tmp_path / "rendered.zarr"
     args = ("--bds-path", str(bds), "--image-path", str(img), "--output", str(out), "--pixel-stepping", "1")
     assert_ok(run_cli("bds-to-xradio", *args, "--pointing-centre", "0.1 -30.05"), out)

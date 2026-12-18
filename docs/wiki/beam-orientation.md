@@ -3,8 +3,8 @@ type: Subsystem Notes
 title: Beam orientation and (Y, X) map-order conventions
 description: The settled (Y, X) rotation-averaged map order, parallactic-angle rotation averaging, the still-provisional beam-orientation convention with its open M1 validation, what the MdV papers and EVLA Memo 219 settle about it (the dVC22 axis signs, receptor 0 = H and the non-IAU frame, the cross-pol-sign symmetry argument behind cgchoza's issue #9 result, the data-frame checklist), and the katbeam comparison probe that corroborates the BDS transpose but not the sign flips.
 tags: [beam, orientation, conventions, rotation, parallactic, yx-order, katbeam, iau, receptors, cross-pol]
-timestamp: 2026-12-08T16:39:21Z
-last_verified_commit: 668a43e
+timestamp: 2026-12-17T13:26:18Z
+last_verified_commit: cc3d970
 ---
 
 # Beam orientation and (Y, X) map-order conventions
@@ -29,13 +29,13 @@ which is about the sky→pixel transform, not the array layout.
 
 ## Settled: `(Y, X)` map order
 
-`get_rotation_averaged_beam` (`src/meerkat_beams/utils.py:1374`) returns
+`get_rotation_averaged_beam` (`src/meerkat_beams/utils.py:1405`) returns
 `(mean, variance)` maps in `(Y, X)` index order — FITS convention, axis 0 =
 m/north, axis 1 = l/east:
 
 ```python
 if l.ndim == 1 and m.ndim == 1:
-    ll, mm = np.meshgrid(l, m)          # utils.py:1520, default indexing="xy"
+    ll, mm = np.meshgrid(l, m)          # utils.py:1550, default indexing="xy"
 elif l.ndim == 2 and m.ndim == 2:
     ...
     ll, mm = l, m                        # 2D inputs passed through as-is
@@ -46,7 +46,7 @@ For 1D `l`/`m` inputs the default `np.meshgrid(l, m)` (`"xy"` indexing, not
 needed. With `spi` given (or a single frequency) the returned shape is
 `(NY, NX)`; otherwise `(NFREQ, NY, NX)`. 2D `l`/`m` inputs must already be
 `(Y, X)`-shaped grids and are passed through in that orientation
-(`utils.py:1469` docstring).
+(`utils.py:1499` docstring).
 
 The pfb-imaging `hci` command consumes these maps as `(Y, X)` with **no
 on-receipt transpose** (confirmed by pfb-imaging's own
@@ -86,7 +86,7 @@ Two `BeamWizard` methods rotate through parallactic angle:
   the beam as parallactic angle rotates over the supplied `times`. With
   `spi` given, returns a frequency-averaged gain weighted by
   `(f/f0)**spi`.
-- `get_rotation_averaged_beam` (`utils.py:1374`, described above) — mean +
+- `get_rotation_averaged_beam` (`utils.py:1405`, described above) — mean +
   variance over the same parallactic-angle rotations, but for a full l/m
   grid (degrees) instead of a single source track. `time_stepping`
   subsamples the time axis; `pixel_stepping > 1` computes on a coarser
@@ -107,7 +107,7 @@ Pinned by `test_time_variable_beamgain_at_centre`,
 
 ## PROVISIONAL: the orientation convention
 
-`get_source_coordinates` (`utils.py:1153`) converts a source's separation
+`get_source_coordinates` (`utils.py:1185`) converts a source's separation
 and position angle from the pointing centre into beam-pixel offsets:
 
 ```python
@@ -121,7 +121,7 @@ if self.flip_y:
     y = -y
 ```
 
-(`utils.py:1186-1194`; the `flip_y` lines are off by default, see below). That inline comment is original and accurate: this
+(`utils.py:1218-1226`; the `flip_y` lines are off by default, see below). That inline comment is original and accurate: this
 convention has **never been rigorously verified**, only assumed. It is not
 equivalent in status to the `(Y, X)` map order above — do not present it as
 settled.
@@ -623,8 +623,8 @@ one-pixel-mirror regression guards),
 with the command above), `pyproject.toml` (katbeam git-main pin in the `dev`
 and `test` groups), `src/meerkat_beams/core/mdv_beams_to_bds.py:86,118-123` (the
 `Y,X` assumption this probe tests),
-`src/meerkat_beams/utils.py:1153-1195` (`get_source_coordinates`),
-`src/meerkat_beams/utils.py:1374-1661` (`get_rotation_averaged_beam`),
+`src/meerkat_beams/utils.py:1185-1227` (`get_source_coordinates`),
+`src/meerkat_beams/utils.py:1405-1690` (`get_rotation_averaged_beam`),
 `tests/test_beam_wizard.py` (tests listed above),
 `scripts/test_beam_orientation.py:1-53`,
 `scripts/beam_orientation/mueller.py:91-131` (`assemble_mueller`),

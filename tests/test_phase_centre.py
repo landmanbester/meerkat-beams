@@ -214,6 +214,77 @@ def test_partition_mueller_passes_phase_centre_through(bds_path):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("xradio", [False, True])
+def test_hci_pointing_and_image_swaps(tmp_path, bds_path, image_path, caplog, xradio):
+    pointing = POINTING.ra.rad, POINTING.dec.rad
+    img = build_synthetic_image_zarr(tmp_path / "offset.zarr", xradio=xradio, pointing=pointing)
+    bw = BeamWizard(bds_path, img)
+    assert "orig_phase_dir_ra" in caplog.text
+    assert bw.pointing_centre.frame.name == bw.phase_centre.frame.name == ("fk5" if xradio else "icrs")
+    np.testing.assert_allclose([bw.pointing_centre.ra.rad, bw.pointing_centre.dec.rad], pointing, atol=1e-14)
+    np.testing.assert_allclose([bw.phase_centre.ra.deg, bw.phase_centre.dec.deg], [RA0, DEC0], atol=1e-12)
+    np.testing.assert_allclose(bw.times.mjd, 60310 + np.arange(3) / 48, rtol=0, atol=1e-10)
+    np.testing.assert_allclose(bw.l_grid, (32 - np.arange(64)) * 0.01)
+    np.testing.assert_allclose(bw.m_grid, (np.arange(64) - 32) * 0.01)
+    np.testing.assert_allclose(bw.wcs.world_to_pixel(bw.phase_centre), [32, 32], atol=1e-9)
+
+    caplog.clear()
+    bw.attach_image(build_synthetic_image_zarr(tmp_path / "plain.zarr", xradio=xradio))
+    assert bw.pointing_centre is bw.phase_centre
+    assert "defaults to the image phase centre" in caplog.text
+    bw.attach_image(img)
+    bw.attach_image(image_path)
+    assert bw.pointing_centre is bw.phase_centre
+    assert bw.times is None
+    bw.set_pointing_centre(PHASE)
+    bw.attach_image(img)
+    assert bw.pointing_centre is PHASE
+    bw.set_pointing_centre(None)
+    np.testing.assert_allclose([bw.pointing_centre.ra.rad, bw.pointing_centre.dec.rad], pointing)
+
+
+@pytest.mark.unit
+def test_unrephased_hci_keeps_exact_identity(tmp_path, bds_path):
+    img = build_synthetic_image_zarr(
+        tmp_path / "unshifted.zarr", xradio=True, n_times=1, pointing=np.deg2rad([RA0, DEC0])
+    )
+    bw = BeamWizard(bds_path, img)
+    assert bw.pointing_centre is bw.phase_centre
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "pointing",
+    [([0, 0, 0.01], -0.5), (np.nan, -0.5), (0.1,), (0.1, -30.0), (30.0, -0.2), ("unknown", -0.5), (0.1, 0.5j)],
+)
+def test_hci_no_single_valid_pointing_requires_override(tmp_path, bds_path, pointing):
+    img = build_synthetic_image_zarr(tmp_path / "ambiguous.zarr", pointing=pointing)
+    bw = BeamWizard(bds_path, img)
+    with pytest.raises(ValueError, match="--pointing-centre"):
+        _avg(bw)
+    expected = _avg(bw, pointing_centre=POINTING)
+    bw.set_pointing_centre(POINTING)
+    np.testing.assert_array_equal(_avg(bw), expected)
+    bw.set_pointing_centre(None)
+    with pytest.raises(ValueError, match="--pointing-centre"):
+        _ = bw.pointing_centre
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("xradio", [False, True])
+def test_render_uses_hci_pointing_unless_overridden(tmp_path, bds_path, xradio):
+    img = build_synthetic_image_zarr(tmp_path / "img.zarr", xradio=xradio, pointing=(POINTING.ra.rad, POINTING.dec.rad))
+    auto = bds_to_xradio(bds_path, img, tmp_path / "auto.zarr", pixel_stepping=1)
+    override = bds_to_xradio(bds_path, img, tmp_path / "override.zarr", pointing_centre="0 -30", pixel_stepping=1)
+    with xarray.open_zarr(auto) as a, xarray.open_zarr(override) as b:
+        assert a.attrs["direction"] == b.attrs["direction"]
+        for ds, expected in ((a, _sin_lm(POINTING, PHASE)), (b, (0, 0))):
+            plane = ds.SKY.values[0, 0, 0]
+            il, im = np.unravel_index(plane.argmax(), plane.shape)
+            np.testing.assert_allclose(np.rad2deg([ds.l.values[il], ds.m.values[im]]), expected, atol=0.006)
+
+
+@pytest.mark.unit
 def test_bds_to_xradio_pointing_centre_moves_the_peak(tmp_path):
     bds = build_synthetic_bds(tmp_path / "bds.zarr")
     img = build_synthetic_image_zarr(tmp_path / "img.zarr")
